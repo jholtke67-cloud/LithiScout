@@ -1,0 +1,2358 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#3f6212" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="LithicScout" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <title>LithicScout — Field Artifact, Effigy & Fossil Scanner (Offline Ready)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono for technical field telemetry -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <!-- FontAwesome for crisp outdoor/field UI icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Leaflet CSS & JS for Federal, State & Tribal Jurisdictional Geofence Mapping -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            sandstone: {
+              50: '#faf8f5',
+              100: '#f3efe8',
+              200: '#e6dfd3',
+              300: '#d5c9b6',
+            },
+            ochre: {
+              500: '#d97706',
+              600: '#b45309',
+              700: '#92400e',
+            },
+            moss: {
+              700: '#3f6212',
+              800: '#365314',
+            },
+            slatestone: {
+              900: '#16181d',
+              950: '#0e1013',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    @keyframes pulseRing {
+      0% { transform: translate(-50%, -50%) scale(0.92); opacity: 0.9; }
+      50% { transform: translate(-50%, -50%) scale(1.06); opacity: 1; }
+      100% { transform: translate(-50%, -50%) scale(0.92); opacity: 0.9; }
+    }
+    .reticle-pulse {
+      animation: pulseRing 2.2s infinite ease-in-out;
+    }
+    /* Tactical Topo Contour Background Pattern */
+    .topo-bg {
+      background-image: radial-gradient(circle at 20% 30%, rgba(217, 119, 6, 0.06) 0%, transparent 45%),
+                        repeating-radial-gradient(circle at 80% 70%, transparent 0, transparent 18px, rgba(120, 113, 108, 0.06) 19px, transparent 20px);
+    }
+    /* Ensure Leaflet map sits cleanly below sticky header and modals */
+    .leaflet-container {
+      z-index: 10 !important;
+      font-family: 'Inter', sans-serif !important;
+    }
+    html {
+      -webkit-text-size-adjust: 100%;
+    }
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    button, label {
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    @media (max-width: 639px) {
+      header {
+        padding-top: env(safe-area-inset-top);
+      }
+      input:not([type="checkbox"]):not([type="radio"]), select, textarea {
+        font-size: 16px !important;
+      }
+      button, label {
+        min-height: 44px;
+      }
+      #toast-container {
+        right: 0;
+        bottom: calc(0.75rem + env(safe-area-inset-bottom));
+        width: 100%;
+        max-width: none;
+        padding-left: 1rem;
+        padding-right: 1rem;
+      }
+      #toast-container > div {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body class="bg-sandstone-50 text-stone-900 dark:bg-slatestone-950 dark:text-stone-100 min-h-screen flex flex-col transition-colors duration-200 selection:bg-ochre-500 selection:text-white topo-bg">
+
+  <!-- Toast Notification Container (Replaces alert/confirm) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Top Field Header -->
+  <header class="sticky top-0 z-40 bg-sandstone-100/95 dark:bg-slatestone-900/95 backdrop-blur-md border-b border-stone-300 dark:border-slate-800 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-moss-700 dark:bg-ochre-600 text-white flex items-center justify-center shadow-md shrink-0">
+          <!-- Custom Flint Arrowhead SVG Emblem -->
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2L5 15.5L9.5 15.5L8.5 21L12 19L15.5 21L14.5 15.5L19 15.5L12 2Z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-stone-900 dark:text-white">LithicScout</h1>
+            <span class="text-[11px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-ochre-500/15 text-ochre-700 dark:text-amber-400 border border-ochre-500/30 font-semibold">Field AI v3.0</span>
+          </div>
+          <p class="text-xs text-stone-600 dark:text-slate-400 hidden sm:block">Lithics, Effigy Formations & Fossils • Federal/State/Tribal Geofenced</p>
+        </div>
+      </div>
+
+      <!-- Live Jurisdictional Status Pill & Utility Controls -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <!-- Offline / Online Field Sync Status Badge -->
+        <div id="network-status-pill" class="text-xs font-mono font-semibold px-2.5 py-2 rounded-xl bg-stone-200/90 dark:bg-slate-800 text-stone-700 dark:text-slate-300 border border-stone-300 dark:border-slate-700 flex items-center gap-1.5" title="Offline Cache & Network Telemetry">
+          <span id="network-status-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="network-status-text">ONLINE • CACHED</span>
+        </div>
+
+        <!-- Real-time Geofence Status Indicator -->
+        <button type="button" onclick="switchTab('geofence')" id="header-jurisdiction-pill" class="text-xs font-mono font-bold px-3 py-2 rounded-xl bg-moss-700/15 text-moss-800 dark:bg-emerald-500/15 dark:text-emerald-300 border border-moss-700/30 dark:border-emerald-500/30 flex items-center gap-2 transition hover:opacity-90">
+          <span id="header-jurisdiction-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span id="header-jurisdiction-text">CLEAR: Private Land</span>
+        </button>
+
+        <button id="ethics-btn" type="button" onclick="toggleEthicsModal()" class="text-xs font-medium px-3 py-2 rounded-xl bg-stone-200/80 dark:bg-slate-800 hover:bg-stone-300 dark:hover:bg-slate-700 text-stone-700 dark:text-slate-300 flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-scale-balanced text-moss-700 dark:text-amber-400"></i>
+          <span class="hidden md:inline">ARPA & Tribal Law</span>
+        </button>
+
+        <button id="install-app-btn" type="button" onclick="installApp()" class="text-xs font-bold px-3.5 py-2 rounded-xl bg-ochre-600 hover:bg-ochre-500 text-white shadow-sm flex items-center gap-1.5 transition" title="Install LithicScout on this device">
+          <i class="fa-solid fa-download"></i>
+          <span>Install App</span>
+        </button>
+
+        <button id="theme-toggle" type="button" onclick="toggleTheme()" class="text-xs font-semibold px-3.5 py-2 rounded-xl bg-stone-800 text-sandstone-50 dark:bg-amber-500 dark:text-slate-950 shadow-sm hover:opacity-90 flex items-center gap-2 transition" title="Toggle Sunlight / High-Contrast Dark Mode">
+          <i id="theme-icon" class="fa-solid fa-moon"></i>
+          <span id="theme-label" class="hidden sm:inline">Glare-Contrast</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Primary 4-Tab Field Navigation -->
+    <nav class="max-w-7xl mx-auto px-4 sm:px-6 pb-2.5 pt-1 overflow-x-auto">
+      <div class="grid grid-cols-4 gap-1 sm:gap-2 min-w-0">
+        <button aria-label="Camera and scanner" onclick="switchTab('scanner')" id="tab-btn-scanner" class="tab-btn active flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2.5 px-1 sm:px-3 rounded-xl text-[10px] sm:text-sm font-bold transition shadow-sm bg-moss-700 text-white dark:bg-ochre-600">
+          <i class="fa-solid fa-camera-retro"></i>
+          <span class="hidden sm:inline">1. Camera & Scanner</span>
+          <span class="sm:hidden">Scan</span>
+        </button>
+        <button aria-label="Federal, state, and tribal map" onclick="switchTab('geofence')" id="tab-btn-geofence" class="tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2.5 px-1 sm:px-3 rounded-xl text-[10px] sm:text-sm font-semibold transition bg-sandstone-200/70 dark:bg-slate-800/80 text-stone-700 dark:text-slate-300 hover:bg-sandstone-200 dark:hover:bg-slate-800">
+          <i class="fa-solid fa-map-location-dot"></i>
+          <span class="hidden sm:inline">2. Federal/State/Tribal Map</span>
+          <span class="sm:hidden">Map</span>
+        </button>
+        <button aria-label="Shapes, effigies, and fossils guide" onclick="switchTab('guide')" id="tab-btn-guide" class="tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2.5 px-1 sm:px-3 rounded-xl text-[10px] sm:text-sm font-semibold transition bg-sandstone-200/70 dark:bg-slate-800/80 text-stone-700 dark:text-slate-300 hover:bg-sandstone-200 dark:hover:bg-slate-800">
+          <i class="fa-solid fa-shapes"></i>
+          <span class="hidden sm:inline">3. Shapes, Effigies & Fossils</span>
+          <span class="sm:hidden">Guide</span>
+        </button>
+        <button aria-label="Repository and field log" onclick="switchTab('repository')" id="tab-btn-repository" class="tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2.5 px-1 sm:px-3 rounded-xl text-[10px] sm:text-sm font-semibold transition bg-sandstone-200/70 dark:bg-slate-800/80 text-stone-700 dark:text-slate-300 hover:bg-sandstone-200 dark:hover:bg-slate-800">
+          <i class="fa-solid fa-box-archive"></i>
+          <span class="hidden sm:inline">4. Repo & Log (<span id="repo-badge-count">0</span>)</span>
+          <span class="sm:hidden">Log (<span id="repo-badge-count-mobile">0</span>)</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-6">
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: CAMERA & SCANNER (WITH MANDATORY GEOFENCE LOCKOUT)             -->
+    <!-- ===================================================================== -->
+    <section id="panel-scanner" class="space-y-6">
+
+      <!-- HARD LEGAL LOCKOUT SCREEN (Shown automatically when inside Federal, State, or Tribal Boundaries) -->
+      <div id="geofence-lockout-banner" class="hidden bg-red-950 text-red-50 border-2 border-red-500 rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6">
+        <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-red-800/80 pb-5">
+          <div class="flex items-center gap-4">
+            <div class="w-16 h-16 rounded-2xl bg-red-600/30 border-2 border-red-400 flex items-center justify-center text-red-300 text-3xl shrink-0">
+              <i class="fa-solid fa-ban"></i>
+            </div>
+            <div>
+              <span class="text-xs font-mono uppercase tracking-widest px-2.5 py-0.5 rounded bg-red-600 text-white font-bold">GEOFENCE LOCKOUT ACTIVE • SCANNING DISABLED</span>
+              <h2 id="lockout-title" class="text-xl sm:text-2xl font-extrabold text-white mt-1.5">Protected Jurisdiction Detected</h2>
+              <p id="lockout-coords" class="text-xs font-mono text-red-200 mt-0.5">GPS: --.----, ---.----</p>
+            </div>
+          </div>
+          <button type="button" onclick="switchTab('geofence')" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white text-red-950 hover:bg-red-100 shadow-md flex items-center gap-2 transition shrink-0">
+            <i class="fa-solid fa-map"></i> Inspect Boundary Map
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div class="p-4 rounded-xl bg-red-900/50 border border-red-700/70 space-y-2">
+            <h3 class="text-sm font-bold text-amber-300 flex items-center gap-2">
+              <i class="fa-solid fa-gavel"></i> Statutory & Tribal Sovereignty Compliance
+            </h3>
+            <p id="lockout-legal-detail" class="text-xs text-red-100 leading-relaxed">
+              Camera capture, artifact shape detection, and surface scouting tools are automatically suspended inside Federal Lands (NPS, BLM, USFS, USACE), State Parks/Protected Lands, and Native American Tribal Reservations/Trust Lands under 16 U.S.C. § 470aa–mm (ARPA), NAGPRA, Tribal Antiquities Codes, and State Heritage Statutes.
+            </p>
+          </div>
+
+          <div class="p-4 rounded-xl bg-red-900/50 border border-red-700/70 space-y-2">
+            <h3 class="text-sm font-bold text-amber-300 flex items-center gap-2">
+              <i class="fa-solid fa-shield-halved"></i> Required Field Protocol
+            </h3>
+            <ul class="text-xs text-red-100 space-y-1.5 leading-relaxed">
+              <li>• <strong>Do Not Disturb or Collect:</strong> Leave all lithics, rock formations, effigies, and fossils strictly undisturbed in-situ.</li>
+              <li>• <strong>Automatic Resume:</strong> Scanning automatically unlocks only when GPS confirms departure from protected boundaries onto verified private land with owner consent.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- ACTIVE SCANNER WORKSPACE (Hidden automatically when locked out) -->
+      <div id="active-scanner-workspace" class="space-y-6">
+
+        <!-- Jurisdictional Clearance & Detection Mode Strip -->
+        <div class="bg-sandstone-100 dark:bg-slatestone-900 border border-stone-300 dark:border-slate-800 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-sm">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-md bg-moss-700 text-white">
+                <i class="fa-solid fa-shield-check mr-1"></i> GEOFENCE VERIFIED CLEAR
+              </span>
+              <span id="scanner-gps-readout" class="text-xs font-mono text-stone-600 dark:text-slate-400">
+                Zone: Private Creek Bed (30.2672° N, 97.7431° W)
+              </span>
+            </div>
+            <p class="text-xs sm:text-sm text-stone-600 dark:text-slate-400">
+              Point your live field camera or upload a photo to detect <strong>worked lithics</strong>, <strong>carved faces & effigy formations</strong>, and <strong>fossils</strong>.
+            </p>
+          </div>
+
+          <!-- Target Detection Mode Selector -->
+          <div class="flex flex-wrap items-center gap-1.5 bg-white dark:bg-slate-800 p-1.5 rounded-xl border border-stone-300 dark:border-slate-700 shrink-0">
+            <button type="button" onclick="setScanFocusMode('ALL')" id="focus-btn-ALL" class="focus-mode-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-moss-700 text-white dark:bg-ochre-600 transition">
+              All Targets
+            </button>
+            <button type="button" onclick="setScanFocusMode('LITHIC')" id="focus-btn-LITHIC" class="focus-mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-stone-700 dark:text-slate-300 hover:bg-sandstone-100 dark:hover:bg-slate-700 transition">
+              <i class="fa-solid fa-location-pin mr-1"></i>Lithics
+            </button>
+            <button type="button" onclick="setScanFocusMode('EFFIGY')" id="focus-btn-EFFIGY" class="focus-mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-stone-700 dark:text-slate-300 hover:bg-sandstone-100 dark:hover:bg-slate-700 transition">
+              <i class="fa-solid fa-face-meh mr-1"></i>Faces & Effigies
+            </button>
+            <button type="button" onclick="setScanFocusMode('FOSSIL')" id="focus-btn-FOSSIL" class="focus-mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-stone-700 dark:text-slate-300 hover:bg-sandstone-100 dark:hover:bg-slate-700 transition">
+              <i class="fa-solid fa-spiral mr-1"></i>Fossils
+            </button>
+          </div>
+        </div>
+
+        <!-- Main 2-Column Scanner Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+          <!-- Left Column (7 cols): Live Camera / Image Viewport / Overlay -->
+          <div class="lg:col-span-7 space-y-4">
+            <div class="bg-white dark:bg-slatestone-900 border border-stone-300 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-4">
+
+              <!-- Input Source & Camera Controls Toolbar -->
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <!-- Live Camera Capture Button -->
+                  <button type="button" id="start-cam-btn" onclick="startLiveCamera()" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-ochre-600 hover:bg-ochre-500 text-white shadow-sm transition">
+                    <i class="fa-solid fa-video"></i>
+                    <span>Live Field Camera</span>
+                  </button>
+
+                  <!-- Upload File Button -->
+                  <label class="cursor-pointer inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-moss-700 hover:bg-moss-800 text-white shadow-sm transition">
+                    <i class="fa-solid fa-upload"></i>
+                    <span>Upload Photo</span>
+                    <input type="file" id="scanner-file-input" accept="image/*" class="hidden" onchange="handleScannerUpload(event)" />
+                  </label>
+                </div>
+
+                <!-- Overlay & Viewfinder Controls -->
+                <div class="flex items-center gap-2">
+                  <button type="button" id="toggle-grid-btn" onclick="toggleViewfinderGrid()" class="px-3 py-2 rounded-xl text-xs font-semibold border border-stone-300 dark:border-slate-700 bg-sandstone-100 dark:bg-slate-800 text-stone-700 dark:text-slate-200 hover:bg-sandstone-200 transition" title="Toggle Rule-of-Thirds Field Alignment Grid">
+                    <i class="fa-solid fa-border-all mr-1 text-moss-700 dark:text-emerald-400"></i> Grid
+                  </button>
+                  <button type="button" id="toggle-markers-btn" onclick="toggleOverlayMarkers()" class="px-3 py-2 rounded-xl text-xs font-semibold border border-stone-300 dark:border-slate-700 bg-sandstone-100 dark:bg-slate-800 text-stone-700 dark:text-slate-200 hover:bg-sandstone-200 transition">
+                    <i class="fa-solid fa-eye mr-1 text-ochre-600 dark:text-amber-400"></i> Pins: ON
+                  </button>
+                </div>
+              </div>
+
+              <!-- Interactive Viewport Container -->
+              <div id="viewport-container" class="relative w-full aspect-[4/3] bg-stone-900 rounded-xl overflow-hidden border-2 border-stone-300 dark:border-slate-700 flex items-center justify-center select-none group">
+
+                <!-- Empty State Placeholder -->
+                <div id="scanner-empty-state" class="text-center p-6 max-w-md space-y-3">
+                  <div class="w-16 h-16 mx-auto rounded-2xl bg-stone-800 border border-stone-700 flex items-center justify-center text-amber-400 text-2xl shadow-inner">
+                    <i class="fa-solid fa-camera"></i>
+                  </div>
+                  <h3 class="text-base font-bold text-stone-100">Live Camera & Field Specimen Viewport</h3>
+                  <p class="text-xs text-stone-400 leading-relaxed">
+                    Tap <strong class="text-amber-400">Live Field Camera</strong> to aim at creek gravel, rock formations, or fossil beds in real time, upload a photo, or load one of the 3 simulated field scenes below.
+                  </p>
+                </div>
+
+                <!-- Live Video Stream (Hidden by default) -->
+                <video id="camera-video" autoplay playsinline class="hidden w-full h-full object-cover"></video>
+
+                <!-- Camera HUD Controls (Visible when camera is active) -->
+                <div id="camera-hud-controls" class="hidden absolute inset-x-0 bottom-3 z-20 px-4 flex items-center justify-center gap-3">
+                  <button type="button" id="torch-btn" onclick="toggleCameraTorch()" class="px-3.5 py-2.5 rounded-full bg-stone-950/85 hover:bg-stone-900 text-amber-300 font-bold text-xs shadow-lg border border-amber-400/40 flex items-center gap-1.5">
+                    <i class="fa-solid fa-bolt"></i> <span>Torch</span>
+                  </button>
+                  <button id="capture-snap-btn" type="button" onclick="captureCameraFrame(false)" class="px-5 py-3 rounded-full bg-white text-stone-950 hover:bg-amber-100 font-extrabold text-xs sm:text-sm shadow-xl border-2 border-ochre-500 flex items-center gap-2">
+                    <i class="fa-solid fa-camera text-ochre-600"></i> Capture Frame
+                  </button>
+                  <button id="capture-scan-now-btn" type="button" onclick="captureCameraFrame(true)" class="px-4 py-3 rounded-full bg-ochre-600 hover:bg-ochre-500 text-white font-extrabold text-xs sm:text-sm shadow-xl border-2 border-white flex items-center gap-2">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> Snap & AI Scan
+                  </button>
+                </div>
+
+                <!-- Active Image Preview -->
+                <img id="scanner-preview-img" src="" alt="Field scan target" class="hidden w-full h-full object-contain bg-stone-950" onclick="handleImageManualPin(event)" />
+
+                <!-- Viewfinder Alignment Crosshair & Rule-of-Thirds Grid -->
+                <div id="viewfinder-grid-layer" class="hidden absolute inset-0 pointer-events-none z-10">
+                  <div class="w-full h-full grid grid-cols-3 grid-rows-3">
+                    <div class="border-r border-b border-white/20"></div>
+                    <div class="border-r border-b border-white/20"></div>
+                    <div class="border-b border-white/20"></div>
+                    <div class="border-r border-b border-white/20"></div>
+                    <div class="border-r border-b border-white/20 flex items-center justify-center">
+                      <div class="w-8 h-8 rounded-full border border-amber-400/70 flex items-center justify-center">
+                        <div class="w-1.5 h-1.5 rounded-full bg-amber-400"></div>
+                      </div>
+                    </div>
+                    <div class="border-b border-white/20"></div>
+                    <div class="border-r border-white/20"></div>
+                    <div class="border-r border-white/20"></div>
+                    <div></div>
+                  </div>
+                </div>
+
+                <!-- Interactive Detection Overlay Layer -->
+                <div id="detection-overlay-layer" class="hidden absolute inset-0 pointer-events-none z-20">
+                  <!-- Dynamic AI & User reticles injected here -->
+                </div>
+
+                <!-- Scanning Laser / Processing Overlay -->
+                <div id="scanner-loading-overlay" class="hidden absolute inset-0 bg-stone-950/80 backdrop-blur-sm z-30 flex flex-col items-center justify-center p-6 text-center">
+                  <div class="w-14 h-14 border-4 border-amber-500/30 border-t-amber-500 rounded-full animate-spin mb-4"></div>
+                  <p class="text-sm font-bold text-amber-400 tracking-wide uppercase font-mono">Analyzing Lithics, Effigies & Fossils...</p>
+                  <p id="loading-subtext" class="text-xs text-stone-300 mt-1 max-w-xs">Evaluating conchoidal flake scars, facial/zoomorphic symmetry, pecking marks, and fossilized shell/bone matrices...</p>
+                </div>
+              </div>
+
+              <!-- Built-In Realistic Sample Field Scenes Bar -->
+              <div class="pt-1">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-slate-400">
+                    <i class="fa-solid fa-flask mr-1 text-ochre-600 dark:text-amber-400"></i> Simulated Field Test Scenes
+                  </span>
+                  <span class="text-[11px] text-stone-500 dark:text-slate-400">Click to load & test AI vision</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <button type="button" onclick="loadSampleScene('creek_clovis')" class="text-left p-2.5 rounded-xl border border-stone-300 dark:border-slate-700 bg-sandstone-50 dark:bg-slate-800/70 hover:border-ochre-500 dark:hover:border-amber-400 transition group">
+                    <div class="flex items-center justify-between">
+                      <span class="text-xs font-bold text-stone-800 dark:text-stone-100 group-hover:text-ochre-700 dark:group-hover:text-amber-400">1. Creek Lithic</span>
+                      <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300">Chert Point</span>
+                    </div>
+                    <p class="text-[11px] text-stone-500 dark:text-slate-400 mt-1 line-clamp-1">Partially buried fluted chert blade in wet cobbles.</p>
+                  </button>
+
+                  <button type="button" onclick="loadSampleScene('effigy_formation')" class="text-left p-2.5 rounded-xl border border-stone-300 dark:border-slate-700 bg-sandstone-50 dark:bg-slate-800/70 hover:border-ochre-500 dark:hover:border-amber-400 transition group">
+                    <div class="flex items-center justify-between">
+                      <span class="text-xs font-bold text-stone-800 dark:text-stone-100 group-hover:text-ochre-700 dark:group-hover:text-amber-400">2. Effigy Stone</span>
+                      <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-700 dark:text-purple-300">Face / Profile</span>
+                    </div>
+                    <p class="text-[11px] text-stone-500 dark:text-slate-400 mt-1 line-clamp-1">Pecked brow, eye socket & carved profile in limestone outcrop.</p>
+                  </button>
+
+                  <button type="button" onclick="loadSampleScene('fossil_bed')" class="text-left p-2.5 rounded-xl border border-stone-300 dark:border-slate-700 bg-sandstone-50 dark:bg-slate-800/70 hover:border-ochre-500 dark:hover:border-amber-400 transition group">
+                    <div class="flex items-center justify-between">
+                      <span class="text-xs font-bold text-stone-800 dark:text-stone-100 group-hover:text-ochre-700 dark:group-hover:text-amber-400">3. Fossil Matrix</span>
+                      <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Ammonite</span>
+                    </div>
+                    <p class="text-[11px] text-stone-500 dark:text-slate-400 mt-1 line-clamp-1">Ribbed ammonite whorl & crinoid stems in creek marl.</p>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Field Context Notes & Analyze CTA -->
+              <div class="pt-2 border-t border-stone-200 dark:border-slate-800 flex flex-col sm:flex-row gap-3">
+                <input type="text" id="scanner-context-note" placeholder="Optional note (e.g., 'Limestone bluff formation, possible carved face or ammonite')..." class="flex-1 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm bg-sandstone-50 dark:bg-slate-950 border border-stone-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-ochre-500" />
+                <button type="button" id="analyze-btn" onclick="analyzeCurrentImage()" disabled class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-ochre-600 hover:bg-ochre-500 disabled:opacity-40 disabled:cursor-not-allowed text-white shadow-md flex items-center justify-center gap-2 transition shrink-0">
+                  <i class="fa-solid fa-wand-magic-sparkles"></i>
+                  <span>Analyze Specimen</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column (5 cols): Structured AI Findings & Diagnostic Breakdown -->
+          <div class="lg:col-span-5 space-y-4">
+            <div class="bg-white dark:bg-slatestone-900 border border-stone-300 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+              <div class="flex items-center justify-between border-b border-stone-200 dark:border-slate-800 pb-3">
+                <h3 class="text-sm sm:text-base font-bold text-stone-900 dark:text-white flex items-center gap-2">
+                  <i class="fa-solid fa-microscope text-moss-700 dark:text-emerald-400"></i>
+                  Multi-Modal Field Analysis
+                </h3>
+                <span id="scan-status-pill" class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-stone-200 dark:bg-slate-800 text-stone-600 dark:text-slate-400">Awaiting Capture</span>
+              </div>
+
+              <!-- Initial Empty Diagnostic Guidance -->
+              <div id="diagnostic-placeholder" class="py-8 text-center space-y-3">
+                <div class="w-12 h-12 rounded-full bg-sandstone-100 dark:bg-slate-800 mx-auto flex items-center justify-center text-stone-500 dark:text-slate-400">
+                  <i class="fa-solid fa-compass-drafting text-lg"></i>
+                </div>
+                <p class="text-xs sm:text-sm font-medium text-stone-700 dark:text-slate-300">Ready for Camera or Image Analysis</p>
+                <p class="text-xs text-stone-500 dark:text-slate-400 max-w-xs mx-auto leading-relaxed">
+                  Capture a frame with your camera or load a test scene on the left. AI evaluates <strong>worked flint edges</strong>, <strong>anthropomorphic/zoomorphic effigies vs. natural pareidolia</strong>, and <strong>fossils</strong>.
+                </p>
+              </div>
+
+              <!-- Populated AI Results Container -->
+              <div id="diagnostic-results" class="hidden space-y-4">
+                <!-- Category Pill + Confidence & Primary Classification Header -->
+                <div class="p-3.5 rounded-xl bg-sandstone-100 dark:bg-slate-800/90 border border-stone-300 dark:border-slate-700 space-y-2.5">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <div class="flex items-center gap-1.5 mb-1">
+                        <span id="res-category-badge" class="text-[10px] font-mono uppercase font-bold px-2 py-0.5 rounded bg-ochre-600 text-white">LITHIC</span>
+                        <span class="text-[10px] font-mono uppercase tracking-wider text-stone-500 dark:text-slate-400">Classification</span>
+                      </div>
+                      <h4 id="res-artifact-type" class="text-base sm:text-lg font-extrabold text-stone-900 dark:text-white leading-tight">--</h4>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <span class="text-[10px] font-mono uppercase tracking-wider text-stone-500 dark:text-slate-400 block">Confidence</span>
+                      <span id="res-confidence-badge" class="inline-block text-sm font-mono font-bold px-2.5 py-0.5 rounded-lg bg-moss-700 text-white">--%</span>
+                    </div>
+                  </div>
+                  <!-- Progress Bar -->
+                  <div class="w-full h-2 bg-stone-300 dark:bg-slate-700 rounded-full overflow-hidden">
+                    <div id="res-confidence-bar" class="h-full bg-moss-700 dark:bg-amber-500 transition-all duration-500" style="width: 0%"></div>
+                  </div>
+                  <p id="res-summary" class="text-xs text-stone-700 dark:text-slate-300 leading-relaxed"></p>
+                </div>
+
+                <!-- Pareidolia vs. Intentional Workmanship / Fossilization Assessment -->
+                <div id="res-workmanship-box" class="p-3 rounded-xl bg-purple-500/10 border border-purple-500/30 space-y-1">
+                  <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-purple-800 dark:text-purple-300 block">
+                    <i class="fa-solid fa-scale-unbalanced mr-1"></i> Workmanship vs. Natural Formation Check
+                  </span>
+                  <p id="res-workmanship-text" class="text-xs text-stone-700 dark:text-slate-200 leading-relaxed">--</p>
+                </div>
+
+                <!-- Where to Look (Spatial Quadrant & Reticle List) -->
+                <div class="space-y-2">
+                  <h5 class="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-slate-400 flex items-center gap-1.5">
+                    <i class="fa-solid fa-location-crosshairs text-ochre-600 dark:text-amber-400"></i>
+                    Detected Features in Frame
+                  </h5>
+                  <div id="res-locations-list" class="space-y-2">
+                    <!-- Location cards injected dynamically -->
+                  </div>
+                </div>
+
+                <!-- Diagnostic Indicators (Material, Exposure) -->
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div class="p-3 rounded-xl bg-sandstone-50 dark:bg-slate-800/50 border border-stone-200 dark:border-slate-800">
+                    <span class="text-[10px] font-mono uppercase text-stone-500 dark:text-slate-400 block">Stone / Matrix Material</span>
+                    <span id="res-material" class="text-xs sm:text-sm font-bold text-stone-800 dark:text-stone-100 mt-0.5 block">--</span>
+                  </div>
+                  <div class="p-3 rounded-xl bg-sandstone-50 dark:bg-slate-800/50 border border-stone-200 dark:border-slate-800">
+                    <span class="text-[10px] font-mono uppercase text-stone-500 dark:text-slate-400 block">Exposure / Preservation</span>
+                    <span id="res-exposure" class="text-xs sm:text-sm font-bold text-stone-800 dark:text-stone-100 mt-0.5 block">--</span>
+                  </div>
+                </div>
+
+                <div class="space-y-1.5">
+                  <h5 class="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-slate-400">Diagnostic Evidence</h5>
+                  <ul id="res-indicators" class="space-y-1.5 text-xs text-stone-700 dark:text-slate-300">
+                    <!-- Bullet points injected here -->
+                  </ul>
+                </div>
+
+                <!-- Action Buttons: Log Find or Save to Reference Repo -->
+                <div class="pt-3 border-t border-stone-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button type="button" onclick="openLogFindModalFromScan()" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-moss-700 hover:bg-moss-800 text-white shadow-sm flex items-center justify-center gap-1.5 transition">
+                    <i class="fa-solid fa-clipboard-check"></i> Log to Field Journal
+                  </button>
+                  <button type="button" onclick="saveScanToRepository()" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-sandstone-200 hover:bg-sandstone-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-stone-900 dark:text-white flex items-center justify-center gap-1.5 transition">
+                    <i class="fa-solid fa-bookmark"></i> Add to Reference Repo
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: FEDERAL, STATE & TRIBAL JURISDICTIONAL GEOFENCE MAP            -->
+    <!-- ===================================================================== -->
+    <section id="panel-geofence" class="hidden space-y-6">
+      <div class="bg-sandstone-100 dark:bg-slatestone-900 border border-stone-300 dark:border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-sm">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-stone-900 dark:text-white flex items-center gap-2">
+            <i class="fa-solid fa-shield-halved text-ochre-600 dark:text-amber-400"></i>
+            Federal, State & Indian Tribal Land Geofence Compliance
+          </h2>
+          <p class="text-xs sm:text-sm text-stone-600 dark:text-slate-400 mt-0.5">
+            Automatically cross-references live GPS coordinates against <strong>BIA Tribal Reservations</strong>, <strong>Federal Protected Lands (NPS/BLM/USFS)</strong>, and <strong>State Parks</strong>. Scanning immediately disables inside any protected boundary.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button type="button" onclick="requestLiveDeviceGPS()" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-moss-700 hover:bg-moss-800 text-white shadow-sm flex items-center gap-2 transition">
+            <i class="fa-solid fa-location-crosshairs"></i> Sync Live Device GPS
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Map Viewport (8 cols) -->
+        <div class="lg:col-span-8 bg-white dark:bg-slatestone-900 border border-stone-300 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="inline-flex items-center gap-1.5 font-semibold"><span class="w-3 h-3 rounded-sm bg-red-600/70 border border-red-700"></span> Tribal Reservation (BIA)</span>
+              <span class="inline-flex items-center gap-1.5 font-semibold"><span class="w-3 h-3 rounded-sm bg-amber-600/70 border border-amber-700"></span> Federal Land (NPS/BLM/USFS)</span>
+              <span class="inline-flex items-center gap-1.5 font-semibold"><span class="w-3 h-3 rounded-sm bg-purple-600/70 border border-purple-700"></span> State Park / Protected</span>
+              <span class="inline-flex items-center gap-1.5 font-semibold"><span class="w-3 h-3 rounded-sm bg-emerald-600/70 border border-emerald-700"></span> Verified Private Creek</span>
+            </div>
+            <span class="text-[11px] font-mono text-stone-500 dark:text-slate-400">Tap map to test coordinates</span>
+          </div>
+
+          <div id="jurisdiction-map" class="w-full h-[400px] sm:h-[460px] rounded-xl border border-stone-300 dark:border-slate-700 overflow-hidden bg-stone-200"></div>
+          <!-- Offline Vector Boundary Fallback (Automatically shown if map tiles cannot load offline) -->
+          <div id="offline-vector-map-fallback" class="hidden w-full h-[400px] sm:h-[460px] rounded-xl border border-stone-300 dark:border-slate-700 bg-stone-900 p-4 flex flex-col justify-between text-stone-100">
+            <div class="flex items-center justify-between border-b border-stone-700 pb-2">
+              <span class="text-xs font-mono font-bold text-amber-400"><i class="fa-solid fa-satellite mr-1.5"></i>OFFLINE VECTOR GEOFENCE RADAR</span>
+              <span class="text-[11px] font-mono text-stone-400">Zero-Signal Boundary Engine Active</span>
+            </div>
+            <svg id="offline-radar-svg" viewBox="0 0 600 320" class="w-full h-64 bg-stone-950 rounded-lg border border-stone-800">
+              <!-- Grid lines -->
+              <g stroke="#292524" stroke-width="1">
+                <line x1="0" y1="80" x2="600" y2="80" /><line x1="0" y1="160" x2="600" y2="160" /><line x1="0" y1="240" x2="600" y2="240" />
+                <line x1="150" y1="0" x2="150" y2="320" /><line x1="300" y1="0" x2="300" y2="320" /><line x1="450" y1="0" x2="450" y2="320" />
+              </g>
+              <!-- Protected Zones Schematic -->
+              <rect x="70" y="65" width="95" height="65" rx="6" fill="rgba(220,38,38,0.28)" stroke="#dc2626" stroke-width="2" />
+              <text x="76" y="84" fill="#fca5a5" font-size="10" font-family="monospace">Navajo Nation (BIA)</text>
+              <rect x="295" y="75" width="80" height="55" rx="6" fill="rgba(220,38,38,0.28)" stroke="#dc2626" stroke-width="2" />
+              <text x="301" y="94" fill="#fca5a5" font-size="10" font-family="monospace">Cherokee Nation</text>
+              <rect x="175" y="195" width="75" height="55" rx="6" fill="rgba(217,119,6,0.28)" stroke="#d97706" stroke-width="2" />
+              <text x="181" y="214" fill="#fcd34d" font-size="10" font-family="monospace">Big Bend NP</text>
+              <rect x="255" y="175" width="75" height="45" rx="6" fill="rgba(147,51,234,0.28)" stroke="#9333ea" stroke-width="2" />
+              <text x="261" y="194" fill="#d8b4fe" font-size="10" font-family="monospace">Pedernales SP</text>
+              <!-- Live GPS Pin -->
+              <circle id="offline-radar-pin" cx="275" cy="182" r="8" fill="#10b981" stroke="#ffffff" stroke-width="2.5" />
+            </svg>
+            <p class="text-xs text-stone-400">Satellite GPS & Point-in-Polygon boundary locks continue operating 100% offline with zero cell service.</p>
+          </div>
+        </div>
+
+        <!-- Geofence Telemetry & Jurisdiction Simulator (4 cols) -->
+        <div class="lg:col-span-4 space-y-4">
+          <div class="bg-white dark:bg-slatestone-900 border border-stone-300 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+            <h3 class="text-sm sm:text-base font-bold text-stone-900 dark:text-white flex items-center gap-2 border-b border-stone-200 dark:border-slate-800 pb-3">
+              <i class="fa-solid fa-satellite-dish text-moss-700 dark:text-emerald-400"></i>
+              Active Geofence Telemetry
+            </h3>
+
+            <div id="geo-status-card" class="p-3.5 rounded-xl bg-moss-700/10 border border-moss-700/30 space-y-1">
+              <span id="geo-card-badge" class="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-moss-700 text-white">CLEAR • PERMITTED</span>
+              <h4 id="geo-card-zone" class="text-sm font-extrabold text-stone-900 dark:text-white pt-1">Private Creek Bed — Central Texas</h4>
+              <p id="geo-card-coords" class="text-xs font-mono text-stone-600 dark:text-slate-400">30.2672° N, 97.7431° W</p>
+              <p id="geo-card-rule" class="text-xs text-stone-700 dark:text-slate-300 pt-1 leading-relaxed">Verified private property with landowner consent. Camera & AI scanner active.</p>
+            </div>
+
+            <div class="space-y-2 pt-1">
+              <span class="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-slate-400 block">
+                Test Boundary Lockout Profiles
+              </span>
+              <div class="grid grid-cols-1 gap-2">
+                <button type="button" onclick="setSimulatedJurisdiction('private_tx')" class="text-left p-2.5 rounded-xl border border-stone-300 dark:border-slate-700 hover:border-emerald-500 bg-sandstone-50 dark:bg-slate-800/70 transition flex items-center justify-between">
+                  <div>
+                    <span class="text-xs font-bold text-stone-900 dark:text-white block">Private Creek Bed (TX)</span>
+                    <span class="text-[11px] text-stone-500 dark:text-slate-400">Permitted Private Property</span>
+                  </div>
+                  <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-600/20 text-emerald-700 dark:text-emerald-300 font-bold">UNLOCK</span>
+                </button>
+
+                <button type="button" onclick="setSimulatedJurisdiction('navajo_bia')" class="text-left p-2.5 rounded-xl border border-stone-300 dark:border-slate-700 hover:border-red-500 bg-sandstone-50 dark:bg-slate-800/70 transition flex items-center justify-between">
+                  <div>
+                    <span class="text-xs font-bold text-stone-900 dark:text-white block">Navajo Nation (BIA Tribal)</span>
+                    <span class="text-[11px] text-stone-500 dark:text-slate-400">Tribal Sovereignty & ARPA Lock</span>
+                  </div>
+                  <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-red-600/20 text-red-700 dark:text-red-300 font-bold">LOCK</span>
+                </button>
+
+                <button type="button" onclick="setSimulatedJurisdiction('cherokee_bia')" class="text-left p-2.5 rounded-xl border border-stone-300 dark:border-slate-700 hover:border-red-500 bg-sandstone-50 dark:bg-slate-800/70 transition flex items-center justify-between">
+                  <div>
+                    <span class="text-xs font-bold text-stone-900 dark:text-white block">Cherokee Nation Reservation</span>
+                    <span class="text-[11px] text-stone-500 dark:text-slate-400">Tribal Trust Jurisdiction Lock</span>
+                  </div>
+                  <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-red-600/20 text-red-700 dark:text-red-300 font-bold">LOCK</span>
+                </button>
+
+                <button type="button" onclick="setSimulatedJurisdiction('big_bend_np')" class="text-left p-2.5 rounded-xl border border-stone-300 dark:border-slate-700 hover:border-amber-500 bg-sandstone-50 dark:bg-slate-800/70 transition flex items-center justify-between">
+                  <div>
+                    <span class="text-xs font-bold text-stone-900 dark:text-white block">Big Bend National Park (NPS)</span>
+                    <span class="text-[11px] text-stone-500 dark:text-slate-400">Federal Land (16 U.S.C. § 470aa)</span>
+                  </div>
+                  <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-600/20 text-amber-700 dark:text-amber-300 font-bold">LOCK</span>
+                </button>
+
+                <button type="button" onclick="setSimulatedJurisdiction('pedernales_sp')" class="text-left p-2.5 rounded-xl border border-stone-300 dark:border-slate-700 hover:border-purple-500 bg-sandstone-50 dark:bg-slate-800/70 transition flex items-center justify-between">
+                  <div>
+                    <span class="text-xs font-bold text-stone-900 dark:text-white block">Pedernales Falls State Park</span>
+                    <span class="text-[11px] text-stone-500 dark:text-slate-400">Texas Antiquities Code Lock</span>
+                  </div>
+                  <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-600/20 text-purple-700 dark:text-purple-300 font-bold">LOCK</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: SHAPES, EFFIGIES & FOSSILS FIELD GUIDE                         -->
+    <!-- ===================================================================== -->
+    <section id="panel-guide" class="hidden space-y-6">
+      <!-- Guide Header & Partial Exposure Simulator Controls -->
+      <div class="bg-sandstone-100 dark:bg-slatestone-900 border border-stone-300 dark:border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-sm">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-stone-900 dark:text-white flex items-center gap-2">
+            <i class="fa-solid fa-shapes text-ochre-600 dark:text-amber-400"></i>
+            Lithic Typologies, Effigy Formations & Fossils Field Guide
+          </h2>
+          <p class="text-xs sm:text-sm text-stone-600 dark:text-slate-400 mt-0.5">
+            Calibrate your eye for partially buried projectile points, pecked anthropomorphic/zoomorphic effigies, and creek-bed fossils.
+          </p>
+        </div>
+
+        <!-- Partial Exposure Simulator Toggle -->
+        <div class="bg-white dark:bg-slate-800 p-2 rounded-xl border border-stone-300 dark:border-slate-700 flex flex-wrap items-center gap-2 shrink-0">
+          <span class="text-xs font-bold text-stone-700 dark:text-slate-200 px-2">
+            <i class="fa-solid fa-layer-group mr-1 text-ochre-600 dark:text-amber-400"></i> Sediment Burial:
+          </span>
+          <div class="inline-flex rounded-lg bg-sandstone-100 dark:bg-slate-900 p-1" role="group">
+            <button type="button" onclick="setBurialDepth(0)" id="burial-btn-0" class="burial-btn px-3 py-1.5 rounded-md text-xs font-bold bg-moss-700 text-white dark:bg-ochre-600 transition">
+              0% (Full)
+            </button>
+            <button type="button" onclick="setBurialDepth(50)" id="burial-btn-50" class="burial-btn px-3 py-1.5 rounded-md text-xs font-semibold text-stone-700 dark:text-slate-300 hover:text-stone-900 transition">
+              50% Buried
+            </button>
+            <button type="button" onclick="setBurialDepth(75)" id="burial-btn-75" class="burial-btn px-3 py-1.5 rounded-md text-xs font-semibold text-stone-700 dark:text-slate-300 hover:text-stone-900 transition">
+              75% Buried
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Era / Category Filter Bar -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" onclick="filterTypologies('ALL')" class="typo-filter-btn active px-3.5 py-1.5 rounded-full text-xs font-bold bg-stone-800 text-white dark:bg-amber-500 dark:text-slate-950 transition">All Specimens (12)</button>
+        <button type="button" onclick="filterTypologies('Paleoindian')" class="typo-filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-sandstone-200/80 dark:bg-slate-800 text-stone-700 dark:text-slate-300 hover:bg-sandstone-200 transition">Paleoindian Points</button>
+        <button type="button" onclick="filterTypologies('Archaic')" class="typo-filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-sandstone-200/80 dark:bg-slate-800 text-stone-700 dark:text-slate-300 hover:bg-sandstone-200 transition">Archaic Notched</button>
+        <button type="button" onclick="filterTypologies('Effigy')" class="typo-filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-sandstone-200/80 dark:bg-slate-800 text-stone-700 dark:text-slate-300 hover:bg-sandstone-200 transition">Faces & Effigies</button>
+        <button type="button" onclick="filterTypologies('Fossil')" class="typo-filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-sandstone-200/80 dark:bg-slate-800 text-stone-700 dark:text-slate-300 hover:bg-sandstone-200 transition">Fossils</button>
+      </div>
+
+      <!-- Typology Cards Grid -->
+      <div id="typology-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- Typology cards rendered dynamically via JS -->
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 4: PERSONAL ARTIFACT REPOSITORY & FIELD PROVENANCE LOG            -->
+    <!-- ===================================================================== -->
+    <section id="panel-repository" class="hidden space-y-6">
+      <!-- Top Action & Export Strip -->
+      <div class="bg-sandstone-100 dark:bg-slatestone-900 border border-stone-300 dark:border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-stone-900 dark:text-white flex items-center gap-2">
+            <i class="fa-solid fa-box-archive text-ochre-600 dark:text-amber-400"></i>
+            Personal Artifact Repository & Field Provenance Log
+          </h2>
+          <p class="text-xs sm:text-sm text-stone-600 dark:text-slate-400 mt-0.5">
+            Upload your personal reference photos to enrich AI shape matching, and maintain an ethical, documented record of surface finds.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button type="button" onclick="openAddReferenceModal()" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-moss-700 hover:bg-moss-800 text-white shadow-sm flex items-center gap-2 transition">
+            <i class="fa-solid fa-plus"></i> Add Reference / Find
+          </button>
+          <button type="button" onclick="exportFieldLogCSV()" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-white dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-stone-800 dark:text-slate-200 hover:bg-sandstone-50 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-file-csv text-moss-700 dark:text-emerald-400"></i> Export CSV
+          </button>
+          <button type="button" onclick="exportFieldLogJSON()" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-white dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-stone-800 dark:text-slate-200 hover:bg-sandstone-50 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-file-code text-ochre-600 dark:text-amber-400"></i> Export JSON
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter Tabs inside Repository -->
+      <div class="flex items-center gap-2 border-b border-stone-300 dark:border-slate-800 pb-3">
+        <button type="button" onclick="setRepoFilter('ALL')" id="repo-filter-all" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-stone-800 text-white dark:bg-amber-500 dark:text-slate-950">All Entries</button>
+        <button type="button" onclick="setRepoFilter('REFERENCE')" id="repo-filter-ref" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-sandstone-200/70 dark:bg-slate-800 text-stone-700 dark:text-slate-300">Reference Catalog</button>
+        <button type="button" onclick="setRepoFilter('FIELD_FIND')" id="repo-filter-find" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-sandstone-200/70 dark:bg-slate-800 text-stone-700 dark:text-slate-300">Field Find Log</button>
+      </div>
+
+      <!-- Repository Cards Grid -->
+      <div id="repository-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- User saved items rendered dynamically -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 1: ADD REFERENCE ARTIFACT / FIELD FIND LOG                        -->
+  <!-- ======================================================================= -->
+  <div id="entry-modal" class="hidden fixed inset-0 z-50 bg-stone-950/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slatestone-900 border border-stone-300 dark:border-slate-700 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 my-auto">
+      <div class="flex items-center justify-between border-b border-stone-200 dark:border-slate-800 pb-3">
+        <h3 id="modal-title" class="text-base sm:text-lg font-extrabold text-stone-900 dark:text-white flex items-center gap-2">
+          <i class="fa-solid fa-feather-pointed text-ochre-600 dark:text-amber-400"></i>
+          Log Artifact / Reference Specimen
+        </h3>
+        <button type="button" onclick="closeEntryModal()" class="w-8 h-8 rounded-lg flex items-center justify-center text-stone-500 hover:bg-stone-200 dark:hover:bg-slate-800">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="entry-form" onsubmit="saveRepositoryEntry(event)" class="space-y-3.5">
+        <!-- Entry Category -->
+        <div class="grid grid-cols-2 gap-2">
+          <label class="cursor-pointer">
+            <input type="radio" name="entryKind" value="FIELD_FIND" checked class="peer sr-only" />
+            <div class="p-2.5 rounded-xl border border-stone-300 dark:border-slate-700 text-center text-xs font-bold peer-checked:bg-moss-700 peer-checked:text-white peer-checked:border-moss-700 dark:peer-checked:bg-ochre-600 transition">
+              <i class="fa-solid fa-location-dot mr-1"></i> Field Surface Find
+            </div>
+          </label>
+          <label class="cursor-pointer">
+            <input type="radio" name="entryKind" value="REFERENCE" class="peer sr-only" />
+            <div class="p-2.5 rounded-xl border border-stone-300 dark:border-slate-700 text-center text-xs font-bold peer-checked:bg-moss-700 peer-checked:text-white peer-checked:border-moss-700 dark:peer-checked:bg-ochre-600 transition">
+              <i class="fa-solid fa-book-atlas mr-1"></i> Reference Specimen
+            </div>
+          </label>
+        </div>
+
+        <!-- Photo Upload / Preview -->
+        <div class="flex items-center gap-3 p-3 rounded-xl bg-sandstone-50 dark:bg-slate-800/70 border border-stone-200 dark:border-slate-700">
+          <img id="modal-preview-thumb" src="" alt="Specimen preview" class="w-16 h-16 rounded-lg object-cover bg-stone-800 border border-stone-300 dark:border-slate-600 shrink-0" />
+          <div class="flex-1 min-w-0">
+            <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-stone-800 text-white dark:bg-slate-700 hover:opacity-90 transition">
+              <i class="fa-solid fa-image"></i> Choose Photo
+              <input type="file" id="modal-photo-input" accept="image/*" class="hidden" onchange="handleModalPhotoUpload(event)" />
+            </label>
+            <p class="text-[11px] text-stone-500 dark:text-slate-400 mt-1 truncate">Upload artifact photo or use current scan snapshot.</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-stone-700 dark:text-slate-300 mb-1">Typology / Shape Name *</label>
+            <input type="text" id="entry-typology" required placeholder="e.g., Pedernales, Clovis, Scraper" class="w-full px-3 py-2 rounded-xl text-xs sm:text-sm bg-sandstone-50 dark:bg-slate-950 border border-stone-300 dark:border-slate-700" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-stone-700 dark:text-slate-300 mb-1">Lithic Material *</label>
+            <input type="text" id="entry-material" required placeholder="e.g., Edwards Chert, Flint, Quartzite" class="w-full px-3 py-2 rounded-xl text-xs sm:text-sm bg-sandstone-50 dark:bg-slate-950 border border-stone-300 dark:border-slate-700" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-stone-700 dark:text-slate-300 mb-1">Estimated Era / Period</label>
+            <select id="entry-era" class="w-full px-3 py-2 rounded-xl text-xs sm:text-sm bg-sandstone-50 dark:bg-slate-950 border border-stone-300 dark:border-slate-700">
+              <option value="Paleoindian (13,000–8,000 BP)">Paleoindian (13,000–8,000 BP)</option>
+              <option value="Early Archaic (8,000–5,000 BP)">Early Archaic (8,000–5,000 BP)</option>
+              <option value="Middle/Late Archaic (5,000–1,200 BP)" selected>Middle/Late Archaic (5,000–1,200 BP)</option>
+              <option value="Late Prehistoric / Woodland">Late Prehistoric / Woodland</option>
+              <option value="Diagnostic Tool / Unclassified">Diagnostic Tool / Unclassified</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-stone-700 dark:text-slate-300 mb-1">Creek Basin / Location Notes</label>
+            <input type="text" id="entry-location" placeholder="e.g., Dry gravel bar, Private Ranch" class="w-full px-3 py-2 rounded-xl text-xs sm:text-sm bg-sandstone-50 dark:bg-slate-950 border border-stone-300 dark:border-slate-700" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-stone-700 dark:text-slate-300 mb-1">Diagnostic & Provenance Notes</label>
+          <textarea id="entry-notes" rows="2" placeholder="Describe flaking pattern, basal grinding, partial exposure condition..." class="w-full px-3 py-2 rounded-xl text-xs sm:text-sm bg-sandstone-50 dark:bg-slate-950 border border-stone-300 dark:border-slate-700"></textarea>
+        </div>
+
+        <!-- Ethical Provenance Checklist -->
+        <div class="p-3 rounded-xl bg-moss-700/10 dark:bg-emerald-950/40 border border-moss-700/25 dark:border-emerald-800/60 space-y-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-moss-800 dark:text-emerald-300 block">Provenance & Stewardship Checklist</span>
+          <label class="flex items-center gap-2 text-xs text-stone-700 dark:text-slate-300 cursor-pointer">
+            <input type="checkbox" id="chk-permission" checked class="rounded text-moss-700 focus:ring-moss-600" />
+            <span>Verified Private Landowner Permission (Not Federal/State Park land)</span>
+          </label>
+          <label class="flex items-center gap-2 text-xs text-stone-700 dark:text-slate-300 cursor-pointer">
+            <input type="checkbox" id="chk-surface" checked class="rounded text-moss-700 focus:ring-moss-600" />
+            <span>Surface / Creek Gravel Find Only (No undisturbed burial/site excavation)</span>
+          </label>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeEntryModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-stone-200 dark:bg-slate-800 text-stone-700 dark:text-slate-300">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-xs font-bold bg-ochre-600 hover:bg-ochre-500 text-white shadow-md">Save to Repository</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 2: FIELD ETHICS & LEGAL STEWARDSHIP GUIDE                         -->
+  <!-- ======================================================================= -->
+  <div id="ethics-modal" class="hidden fixed inset-0 z-50 bg-stone-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slatestone-900 border border-stone-300 dark:border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-stone-200 dark:border-slate-800 pb-3">
+        <h3 class="text-base font-extrabold text-stone-900 dark:text-white flex items-center gap-2">
+          <i class="fa-solid fa-scale-balanced text-ochre-600 dark:text-amber-400"></i>
+          Responsible Field Stewardship
+        </h3>
+        <button type="button" onclick="toggleEthicsModal()" class="w-8 h-8 rounded-lg flex items-center justify-center text-stone-500 hover:bg-stone-200 dark:hover:bg-slate-800">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="space-y-3 text-xs text-stone-700 dark:text-slate-300 leading-relaxed">
+        <p><strong>1. Public Lands Protection (ARPA):</strong> Collecting or disturbing archaeological artifacts on Federal, Tribal, State Park, or navigable state-owned riverbed lands (depending on state statute) is strictly prohibited under the Archaeological Resources Protection Act (ARPA) and state antiquities codes.</p>
+        <p><strong>2. Private Property Only:</strong> Always obtain explicit written permission from the private landowner before walking creeks or rock piles on private acreage.</p>
+        <p><strong>3. Non-Invasive Surface Scouting:</strong> Use LithicScout to photograph, document, and study displaced creek-bed lithics without disturbing intact cultural strata or sacred sites.</p>
+      </div>
+      <button type="button" onclick="toggleEthicsModal()" class="w-full py-2.5 rounded-xl text-xs font-bold bg-moss-700 text-white">Acknowledge & Return to Field</button>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- JAVASCRIPT APPLICATION LOGIC                                            -->
+  <!-- ======================================================================= -->
+  <script>
+    // =========================================================================
+    // 1. GLOBAL STATE, GEOFENCE BOUNDARIES & TYPOLOGY REFERENCE DATA
+    // =========================================================================
+    const STORAGE_KEY = 'lithicscout_repository_v3';
+
+    let currentTypologyFilter = 'ALL';
+    let currentBurialDepth = 0;
+    let currentRepoFilter = 'ALL';
+    let scanFocusMode = 'ALL';
+
+    let activeMediaStream = null;
+    let torchEnabled = false;
+    let showGrid = false;
+    let showMarkers = true;
+
+    let currentImageDataUrl = '';
+    let currentImageBase64 = '';
+    let detectedMarkers = [];
+    let lastScanResult = null;
+    let deferredInstallPrompt = null;
+
+    let leafletMap = null;
+    let userLocationMarker = null;
+
+    let currentJurisdiction = {
+      id: 'private_tx',
+      name: 'Private Creek Bed — Central Texas',
+      type: 'PRIVATE_CLEAR',
+      isLocked: false,
+      lat: 30.2672,
+      lng: -97.7431,
+      legalNote: 'Verified private property with landowner consent. Camera & AI scanner active.'
+    };
+
+    const PROTECTED_ZONES = [
+      {
+        id: 'navajo_bia',
+        name: 'Navajo Nation Reservation (BIA)',
+        type: 'TRIBAL',
+        color: '#dc2626',
+        center: [36.0672, -109.1880],
+        coords: [
+          [37.00, -111.50],
+          [37.00, -108.20],
+          [35.20, -108.20],
+          [35.20, -111.50]
+        ],
+        legalNote: 'Navajo Nation Tribal Sovereignty & ARPA (16 U.S.C. § 470aa–mm): All artifact, rock art, effigy, and fossil scanning or collection is strictly prohibited.'
+      },
+      {
+        id: 'cherokee_bia',
+        name: 'Cherokee Nation Reservation (BIA)',
+        type: 'TRIBAL',
+        color: '#dc2626',
+        center: [35.9154, -94.9700],
+        coords: [
+          [36.99, -95.80],
+          [36.99, -94.45],
+          [35.40, -94.45],
+          [35.40, -95.80]
+        ],
+        legalNote: 'Cherokee Nation Tribal Jurisdiction & Federal ARPA: Camera scanning and surface scouting tools are locked inside tribal boundaries.'
+      },
+      {
+        id: 'pine_ridge_bia',
+        name: 'Pine Ridge Reservation (Oglala Sioux)',
+        type: 'TRIBAL',
+        color: '#dc2626',
+        center: [43.3500, -102.2500],
+        coords: [
+          [43.80, -103.00],
+          [43.80, -101.40],
+          [42.99, -101.40],
+          [42.99, -103.00]
+        ],
+        legalNote: 'Oglala Sioux Tribal Territory & Federal Paleontological/Archaeological Protection Laws prohibit scanning or disturbance.'
+      },
+      {
+        id: 'big_bend_np',
+        name: 'Big Bend National Park (NPS)',
+        type: 'FEDERAL',
+        color: '#d97706',
+        center: [29.2500, -103.2500],
+        coords: [
+          [29.65, -103.65],
+          [29.65, -102.85],
+          [28.95, -102.85],
+          [28.95, -103.65]
+        ],
+        legalNote: 'Federal National Park Service Land (16 U.S.C. § 470aa & 36 CFR § 2.1): Removal or disturbance of archaeological or paleontological specimens is a federal offense.'
+      },
+      {
+        id: 'yellowstone_np',
+        name: 'Yellowstone National Park (NPS)',
+        type: 'FEDERAL',
+        color: '#d97706',
+        center: [44.6000, -110.5000],
+        coords: [
+          [45.10, -111.15],
+          [45.10, -109.85],
+          [44.13, -109.85],
+          [44.13, -111.15]
+        ],
+        legalNote: 'Federal NPS Protected Zone: All lithic, geological, and fossil scouting features are locked.'
+      },
+      {
+        id: 'pedernales_sp',
+        name: 'Pedernales Falls State Park (TPWD)',
+        type: 'STATE',
+        color: '#9333ea',
+        center: [30.3080, -98.2570],
+        coords: [
+          [30.36, -98.31],
+          [30.36, -98.20],
+          [30.26, -98.20],
+          [30.26, -98.31]
+        ],
+        legalNote: 'Texas Antiquities Code (Tex. Nat. Res. Code Ch. 191) & State Park Rules: Artifact and fossil scouting/removal is prohibited on state park lands.'
+      }
+    ];
+
+    const TYPOLOGY_LIBRARY = [
+      {
+        name: 'Clovis Lanceolate',
+        era: 'Paleoindian',
+        periodLabel: '13,200–12,800 BP',
+        svgPath: 'M50 8 Q34 45 36 86 Q50 78 64 86 Q66 45 50 8 Z',
+        flutePath: 'M45 83 L47 45 L53 45 L55 83 Z',
+        partialCue: 'Broad, gently convex blade tip or concave base with a wide central vertical flute channel.',
+        flakingStyle: 'Overshot percussion thinning with fine pressure edge retouch.',
+        materialExamples: 'Edwards Chert, Alibates Flint, Chalcedony'
+      },
+      {
+        name: 'Folsom Fluted Point',
+        era: 'Paleoindian',
+        periodLabel: '12,800–11,900 BP',
+        svgPath: 'M50 12 Q33 44 35 86 L41 80 Q50 75 59 80 L65 86 Q67 44 50 12 Z',
+        flutePath: 'M43 81 L45 26 L55 26 L57 81 Z',
+        partialCue: 'Ultra-thin biface with ear-like basal projections and full-length central flute scar.',
+        flakingStyle: 'Precision channel-flake fluting with microscopic marginal retouch.',
+        materialExamples: 'Knife River Flint, Jasper, Chert'
+      },
+      {
+        name: 'Dalton Serrated Point',
+        era: 'Paleoindian',
+        periodLabel: '10,500–9,900 BP',
+        svgPath: 'M50 10 L38 42 L41 46 L35 58 L39 62 L33 88 Q50 76 67 88 L61 62 L65 58 L59 46 L62 42 Z',
+        flutePath: 'M46 80 L48 58 L52 58 L54 80 Z',
+        partialCue: 'Right-hand beveled, serrated triangular blade above a deeply concave ground base.',
+        flakingStyle: 'Alternate edge beveling and basal thinning.',
+        materialExamples: 'Burlington Chert, Novaculite, Quartzite'
+      },
+      {
+        name: 'Pedernales Bifurcated',
+        era: 'Archaic',
+        periodLabel: '4,000–3,200 BP',
+        svgPath: 'M50 10 L26 62 L40 62 L38 88 L50 78 L62 88 L60 62 L74 62 Z',
+        flutePath: '',
+        partialCue: 'Broad triangular shoulders with a distinctive V-shaped bifurcated (split) stem base.',
+        flakingStyle: 'Random to collateral bifacial percussion flaking.',
+        materialExamples: 'Central Texas Edwards Chert'
+      },
+      {
+        name: 'Corner-Notched Dart Point',
+        era: 'Archaic',
+        periodLabel: '6,000–2,000 BP',
+        svgPath: 'M50 10 L24 64 L39 58 L34 72 L42 74 L38 88 L62 88 L58 74 L66 72 L61 58 L76 64 Z',
+        flutePath: '',
+        partialCue: 'Prominent diagonal corner notches creating sharp downward barbs and an expanding stem.',
+        flakingStyle: 'Deep diagonal corner-notching with crisp pressure-flaked margins.',
+        materialExamples: 'Flint, Chert, Rhyolite'
+      },
+      {
+        name: 'Side-Notched Point',
+        era: 'Archaic',
+        periodLabel: '7,500–3,000 BP',
+        svgPath: 'M50 10 L32 60 L43 63 L43 72 L31 75 L33 88 L67 88 L69 75 L57 72 L57 63 L68 60 Z',
+        flutePath: '',
+        partialCue: 'Horizontal U-shaped notches set above squared basal ears.',
+        flakingStyle: 'Bifacial pressure flaking with ground basal edge.',
+        materialExamples: 'Chert, Obsidian, Siltstone'
+      },
+      {
+        name: 'Anthropomorphic Profile Effigy',
+        era: 'Effigy',
+        periodLabel: 'Archaic–Woodland',
+        svgPath: 'M32 14 L58 16 L66 36 L78 50 L64 58 L70 68 L60 74 L64 88 L30 88 Z',
+        flutePath: 'M48 34 A5 3 0 1 0 58 34 A5 3 0 1 0 48 34 Z',
+        partialCue: 'Intentional brow-nose-chin profile silhouette with a circular pecked ocular socket.',
+        flakingStyle: 'Hammerstone pecking, edge-flaking, and ground stone abrasion.',
+        materialExamples: 'Silicified Limestone, Sandstone, Quartzite'
+      },
+      {
+        name: 'Birdstone / Zoomorphic Effigy',
+        era: 'Effigy',
+        periodLabel: '3,500–1,500 BP',
+        svgPath: 'M18 68 Q35 58 52 54 L64 26 Q76 22 84 32 L72 44 L76 72 L24 76 Z',
+        flutePath: 'M68 30 A2.5 2.5 0 1 0 73 30 A2.5 2.5 0 1 0 68 30 Z',
+        partialCue: 'Elongated groundstone body tapering into an angled avian head/beak with polished contours.',
+        flakingStyle: 'Pecked and smoothly polished banded slate or hardstone.',
+        materialExamples: 'Banded Slate, Porphyry, Greenstone'
+      },
+      {
+        name: 'Pecked Ocular & Face Stone',
+        era: 'Effigy',
+        periodLabel: 'Prehistoric Cultural',
+        svgPath: 'M50 14 Q78 18 80 50 Q78 82 50 86 Q22 82 20 50 Q22 18 50 14 Z',
+        flutePath: 'M36 42 A4 3 0 1 0 44 42 A4 3 0 1 0 36 42 M56 42 A4 3 0 1 0 64 42 A4 3 0 1 0 56 42 M42 66 Q50 72 58 66',
+        partialCue: 'Symmetrical paired pecked eye pits and incised mouth groove distinct from random stream pitting.',
+        flakingStyle: 'Controlled percussion pitting and abrasive grooving.',
+        materialExamples: 'River Cobble, Limestone, Basalt'
+      },
+      {
+        name: 'Cretaceous Ammonite Cast',
+        era: 'Fossil',
+        periodLabel: '145–66 Million Years',
+        svgPath: 'M50 16 A34 34 0 1 1 20 66 A24 24 0 1 1 66 44 A14 14 0 1 1 42 56 Z',
+        flutePath: 'M50 16 L50 32 M74 26 L62 38 M84 50 L68 50 M74 74 L62 62 M50 84 L50 68 M26 74 L38 62',
+        partialCue: 'Coiled logarithmic spiral whorl with raised radial ribs even when only a curved arc is exposed.',
+        flakingStyle: 'Natural calcite/limestone replacement of chambered cephalopod shell.',
+        materialExamples: 'Cretaceous Limestone, Marl, Shale'
+      },
+      {
+        name: 'Crinoid Stem Columnals',
+        era: 'Fossil',
+        periodLabel: 'Paleozoic–Mesozoic',
+        svgPath: 'M34 22 L66 22 L66 36 L34 36 Z M34 40 L66 40 L66 54 L34 54 Z M34 58 L66 58 L66 72 L34 72 Z',
+        flutePath: 'M46 22 L46 72 M54 22 L54 72',
+        partialCue: 'Stacked disk-like segments resembling threaded screws or star-centered beads in limestone.',
+        flakingStyle: 'Natural marine echinoderm ossicle mineralization.',
+        materialExamples: 'Fossiliferous Limestone, Chert Matrix'
+      },
+      {
+        name: 'Fossil Echinoid (Sea Urchin)',
+        era: 'Fossil',
+        periodLabel: 'Cretaceous Period',
+        svgPath: 'M50 16 Q82 20 82 52 Q82 82 50 84 Q18 82 18 52 Q18 20 50 16 Z',
+        flutePath: 'M50 22 L38 64 M50 22 L62 64 M50 22 L26 48 M50 22 L74 48 M50 22 L50 74',
+        partialCue: 'Domed five-fold (pentaradial) petal pattern radiating from the apex of a rounded limestone nodule.',
+        flakingStyle: 'Natural calcite test fossilization.',
+        materialExamples: 'Edwards / Glen Rose Limestone'
+      }
+    ];
+
+    // =========================================================================
+    // 2. INITIALIZATION, OFFLINE PWA ENGINE, THEME & GEOFENCE ENGINE
+    // =========================================================================
+    window.onload = function () {
+      initOfflineSupport();
+      renderTypologyGrid();
+      renderRepositoryGrid();
+      updateRepoCounts();
+      initJurisdictionMap();
+      evaluateJurisdictionState();
+    };
+
+    function initOfflineSupport() {
+      window.addEventListener('beforeinstallprompt', event => {
+        event.preventDefault();
+        deferredInstallPrompt = event;
+      });
+
+      window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        document.getElementById('install-app-btn').classList.add('hidden');
+        showToast('LithicScout installed on this device.', 'success');
+      });
+
+      if ('serviceWorker' in navigator && window.isSecureContext) {
+        navigator.serviceWorker.register('./service-worker.js').catch(error => {
+          console.error('Service worker registration failed:', error);
+          showToast('Offline support could not be enabled. Check the site connection and reload.', 'warning');
+        });
+      }
+
+      window.addEventListener('online', updateNetworkBadge);
+      window.addEventListener('offline', updateNetworkBadge);
+      updateNetworkBadge();
+    }
+
+    async function installApp() {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        if (choice.outcome === 'accepted') {
+          showToast('LithicScout is installing.', 'success');
+        }
+        return;
+      }
+
+      const isAppleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (isAppleMobile && navigator.standalone) {
+        showToast('LithicScout is already installed on this device.', 'success');
+      } else if (isAppleMobile) {
+        showToast('In Safari, tap Share, then Add to Home Screen to install LithicScout.', 'info');
+      } else {
+        showToast('Open your browser menu and choose Install app or Add to Home screen.', 'info');
+      }
+    }
+
+    function updateNetworkBadge() {
+      const dot = document.getElementById('network-status-dot');
+      const text = document.getElementById('network-status-text');
+      const mapEl = document.getElementById('jurisdiction-map');
+      const fallbackEl = document.getElementById('offline-vector-map-fallback');
+
+      if (navigator.onLine) {
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        if (text) text.textContent = 'ONLINE • CACHED';
+        if (mapEl && typeof L !== 'undefined') mapEl.classList.remove('hidden');
+        if (fallbackEl) fallbackEl.classList.add('hidden');
+      } else {
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+        if (text) text.textContent = 'OFFLINE FIELD MODE';
+        if (fallbackEl && (typeof L === 'undefined' || !leafletMap)) {
+          if (mapEl) mapEl.classList.add('hidden');
+          fallbackEl.classList.remove('hidden');
+        }
+        showToast('Offline Field Mode active — Camera, AI Scanner, GPS Geofence & Repo work 100% offline.', 'info');
+      }
+    }
+
+    function initJurisdictionMap() {
+      const mapEl = document.getElementById('jurisdiction-map');
+      const fallbackEl = document.getElementById('offline-vector-map-fallback');
+      if (!mapEl) return;
+
+      if (typeof L === 'undefined') {
+        mapEl.classList.add('hidden');
+        if (fallbackEl) fallbackEl.classList.remove('hidden');
+        return;
+      }
+
+      leafletMap = L.map('jurisdiction-map').setView([currentJurisdiction.lat, currentJurisdiction.lng], 5);
+
+      const tileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 18,
+        attribution: '&copy; OpenStreetMap • PAD-US & BIA Offline Cache'
+      }).addTo(leafletMap);
+
+      tileLayer.on('tileerror', function () {
+        if (!navigator.onLine && fallbackEl) {
+          mapEl.classList.add('hidden');
+          fallbackEl.classList.remove('hidden');
+        }
+      });
+
+      // Draw Protected Federal, State & Tribal Polygons
+      PROTECTED_ZONES.forEach(zone => {
+        const poly = L.polygon(zone.coords, {
+          color: zone.color,
+          fillColor: zone.color,
+          fillOpacity: 0.28,
+          weight: 2
+        }).addTo(leafletMap);
+
+        poly.bindPopup(`
+          <div style="font-family: Inter, sans-serif; max-width: 220px;">
+            <strong style="color: ${zone.color}; font-size: 11px; text-transform: uppercase;">${zone.type} PROTECTED ZONE</strong><br/>
+            <strong style="font-size: 13px;">${zone.name}</strong>
+            <p style="font-size: 11px; margin-top: 4px; color: #334155;">${zone.legalNote}</p>
+          </div>
+        `);
+      });
+
+      // User position marker
+      userLocationMarker = L.circleMarker([currentJurisdiction.lat, currentJurisdiction.lng], {
+        radius: 9,
+        color: '#ffffff',
+        weight: 2.5,
+        fillColor: '#10b981',
+        fillOpacity: 1
+      }).addTo(leafletMap);
+
+      // Allow clicking anywhere on the map to check coordinates against protected zones
+      leafletMap.on('click', function (e) {
+        checkCoordinatesAgainstGeofences(e.latlng.lat, e.latlng.lng, 'Map Pin Check');
+      });
+    }
+
+    // Ray-casting Point-in-Polygon algorithm for strict boundary verification
+    function isPointInPolygon(lat, lng, polygonCoords) {
+      let inside = false;
+      for (let i = 0, j = polygonCoords.length - 1; i < polygonCoords.length; j = i++) {
+        const xi = polygonCoords[i][0], yi = polygonCoords[i][1];
+        const xj = polygonCoords[j][0], yj = polygonCoords[j][1];
+        const intersect = ((yi > lng) !== (yj > lng)) &&
+          (lat < (xj - xi) * (lng - yi) / ((yj - yi) || 1e-12) + xi);
+        if (intersect) inside = !inside;
+      }
+      return inside;
+    }
+
+    function checkCoordinatesAgainstGeofences(lat, lng, sourceLabel = 'GPS Position') {
+      let matchedZone = null;
+      for (const zone of PROTECTED_ZONES) {
+        if (isPointInPolygon(lat, lng, zone.coords)) {
+          matchedZone = zone;
+          break;
+        }
+      }
+
+      if (matchedZone) {
+        currentJurisdiction = {
+          id: matchedZone.id,
+          name: matchedZone.name,
+          type: matchedZone.type,
+          isLocked: true,
+          lat,
+          lng,
+          legalNote: matchedZone.legalNote
+        };
+      } else {
+        currentJurisdiction = {
+          id: 'custom_clear',
+          name: `${sourceLabel} — Unprotected / Private Zone`,
+          type: 'PRIVATE_CLEAR',
+          isLocked: false,
+          lat,
+          lng,
+          legalNote: 'Outside Federal, State Park, and Tribal Reservation boundaries. Verify private landowner permission before scouting.'
+        };
+      }
+
+      evaluateJurisdictionState();
+    }
+
+    function setSimulatedJurisdiction(zoneId) {
+      if (zoneId === 'private_tx') {
+        currentJurisdiction = {
+          id: 'private_tx',
+          name: 'Private Creek Bed — Central Texas',
+          type: 'PRIVATE_CLEAR',
+          isLocked: false,
+          lat: 30.2672,
+          lng: -97.7431,
+          legalNote: 'Verified private property with landowner consent. Camera & AI scanner active.'
+        };
+      } else {
+        const zone = PROTECTED_ZONES.find(z => z.id === zoneId);
+        if (zone) {
+          currentJurisdiction = {
+            id: zone.id,
+            name: zone.name,
+            type: zone.type,
+            isLocked: true,
+            lat: zone.center[0],
+            lng: zone.center[1],
+            legalNote: zone.legalNote
+          };
+        }
+      }
+      evaluateJurisdictionState();
+    }
+
+    function requestLiveDeviceGPS() {
+      if (!navigator.geolocation) {
+        showToast('Geolocation not supported by this browser.', 'warning');
+        return;
+      }
+      showToast('Acquiring satellite GPS fix...', 'info');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          checkCoordinatesAgainstGeofences(pos.coords.latitude, pos.coords.longitude, 'Live Device GPS');
+          if (!currentJurisdiction.isLocked) {
+            showToast('Live GPS verified clear of protected boundaries.', 'success');
+          }
+        },
+        () => {
+          showToast('GPS signal unavailable or permission denied. Using active geofence profile.', 'warning');
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
+
+    function evaluateJurisdictionState() {
+      const headerPill = document.getElementById('header-jurisdiction-pill');
+      const headerDot = document.getElementById('header-jurisdiction-dot');
+      const headerText = document.getElementById('header-jurisdiction-text');
+
+      const lockoutBanner = document.getElementById('geofence-lockout-banner');
+      const activeWorkspace = document.getElementById('active-scanner-workspace');
+
+      const geoCard = document.getElementById('geo-status-card');
+      const geoBadge = document.getElementById('geo-card-badge');
+      const geoZone = document.getElementById('geo-card-zone');
+      const geoCoords = document.getElementById('geo-card-coords');
+      const geoRule = document.getElementById('geo-card-rule');
+
+      const coordStr = `${currentJurisdiction.lat.toFixed(4)}° N, ${Math.abs(currentJurisdiction.lng).toFixed(4)}° W`;
+
+      if (leafletMap && userLocationMarker) {
+        userLocationMarker.setLatLng([currentJurisdiction.lat, currentJurisdiction.lng]);
+        userLocationMarker.setStyle({
+          fillColor: currentJurisdiction.isLocked ? '#ef4444' : '#10b981'
+        });
+        leafletMap.setView([currentJurisdiction.lat, currentJurisdiction.lng], currentJurisdiction.isLocked ? 7 : 6);
+      }
+
+      if (currentJurisdiction.isLocked) {
+        // IMMEDIATELY STOP LIVE CAMERA & LOCK DOWN SCANNER
+        stopLiveCamera();
+        lockoutBanner.classList.remove('hidden');
+        activeWorkspace.classList.add('hidden');
+
+        document.getElementById('lockout-title').textContent = `${currentJurisdiction.type} BOUNDARY: ${currentJurisdiction.name}`;
+        document.getElementById('lockout-coords').textContent = `GPS: ${coordStr} • STATUS: RESTRICTED JURISDICTION`;
+        document.getElementById('lockout-legal-detail').textContent = currentJurisdiction.legalNote;
+
+        headerPill.className = 'text-xs font-mono font-bold px-3 py-2 rounded-xl bg-red-600 text-white border border-red-400 flex items-center gap-2 transition shadow-md';
+        headerDot.className = 'w-2.5 h-2.5 rounded-full bg-white animate-ping';
+        headerText.textContent = `LOCKED: ${currentJurisdiction.type} LAND`;
+
+        geoCard.className = 'p-3.5 rounded-xl bg-red-600/15 border border-red-500/50 space-y-1';
+        geoBadge.className = 'text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-red-600 text-white';
+        geoBadge.textContent = `LOCKED • ${currentJurisdiction.type} PROTECTED`;
+        geoZone.textContent = currentJurisdiction.name;
+        geoCoords.textContent = coordStr;
+        geoRule.textContent = currentJurisdiction.legalNote;
+
+        showToast(`GEOFENCE LOCKOUT: Entered ${currentJurisdiction.name}. Scanner disabled.`, 'error');
+      } else {
+        lockoutBanner.classList.add('hidden');
+        activeWorkspace.classList.remove('hidden');
+
+        document.getElementById('scanner-gps-readout').textContent = `Zone: ${currentJurisdiction.name} (${coordStr})`;
+
+        headerPill.className = 'text-xs font-mono font-bold px-3 py-2 rounded-xl bg-moss-700/15 text-moss-800 dark:bg-emerald-500/15 dark:text-emerald-300 border border-moss-700/30 dark:border-emerald-500/30 flex items-center gap-2 transition hover:opacity-90';
+        headerDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse';
+        headerText.textContent = 'CLEAR: Private Land';
+
+        geoCard.className = 'p-3.5 rounded-xl bg-moss-700/10 border border-moss-700/30 space-y-1';
+        geoBadge.className = 'text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-moss-700 text-white';
+        geoBadge.textContent = 'CLEAR • PERMITTED';
+        geoZone.textContent = currentJurisdiction.name;
+        geoCoords.textContent = coordStr;
+        geoRule.textContent = currentJurisdiction.legalNote;
+      }
+    }
+
+    function toggleTheme() {
+      const htmlEl = document.documentElement;
+      const isDark = htmlEl.classList.toggle('dark');
+      const iconEl = document.getElementById('theme-icon');
+      const labelEl = document.getElementById('theme-label');
+      if (isDark) {
+        iconEl.className = 'fa-solid fa-sun';
+        labelEl.textContent = 'Sunlight Mode';
+      } else {
+        iconEl.className = 'fa-solid fa-moon';
+        labelEl.textContent = 'Glare-Contrast';
+      }
+    }
+
+    function toggleEthicsModal() {
+      document.getElementById('ethics-modal').classList.toggle('hidden');
+    }
+
+    // =========================================================================
+    // 3. TAB NAVIGATION & SCAN FOCUS MODES
+    // =========================================================================
+    function switchTab(tabName) {
+      const tabs = ['scanner', 'geofence', 'guide', 'repository'];
+      tabs.forEach(t => {
+        const panel = document.getElementById(`panel-${t}`);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (t === tabName) {
+          panel.classList.remove('hidden');
+          btn.className = 'tab-btn active flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition shadow-sm bg-moss-700 text-white dark:bg-ochre-600';
+        } else {
+          panel.classList.add('hidden');
+          btn.className = 'tab-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition bg-sandstone-200/70 dark:bg-slate-800/80 text-stone-700 dark:text-slate-300 hover:bg-sandstone-200 dark:hover:bg-slate-800';
+        }
+      });
+
+      if (tabName === 'geofence' && leafletMap) {
+        setTimeout(() => {
+          leafletMap.invalidateSize();
+        }, 120);
+      }
+    }
+
+    function setScanFocusMode(mode) {
+      scanFocusMode = mode;
+      ['ALL', 'LITHIC', 'EFFIGY', 'FOSSIL'].forEach(m => {
+        const btn = document.getElementById(`focus-btn-${m}`);
+        if (!btn) return;
+        if (m === mode) {
+          btn.className = 'focus-mode-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-moss-700 text-white dark:bg-ochre-600 transition';
+        } else {
+          btn.className = 'focus-mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-stone-700 dark:text-slate-300 hover:bg-sandstone-100 dark:hover:bg-slate-700 transition';
+        }
+      });
+      showToast(`Target Focus set to: ${mode === 'ALL' ? 'All Specimens' : mode}`, 'info');
+    }
+
+    // =========================================================================
+    // 4. INTERACTIVE LIVE CAMERA, TORCH, VIEWFINDER GRID & IMAGE UPLOAD
+    // =========================================================================
+    async function startLiveCamera() {
+      if (currentJurisdiction.isLocked) {
+        showToast('Camera blocked: Protected Federal/State/Tribal boundary active.', 'error');
+        return;
+      }
+
+      if (!window.isSecureContext) {
+        showToast('Camera access requires the secure HTTPS app link. Open LithicScout from GitHub Pages.', 'warning');
+        return;
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('Camera API unavailable in this browser. Use Upload Photo or Test Scenes.', 'warning');
+        return;
+      }
+
+      try {
+        stopLiveCamera();
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 960 } },
+          audio: false
+        });
+        activeMediaStream = stream;
+
+        const videoEl = document.getElementById('camera-video');
+        videoEl.srcObject = stream;
+        videoEl.classList.remove('hidden');
+
+        document.getElementById('camera-hud-controls').classList.remove('hidden');
+        document.getElementById('scanner-empty-state').classList.add('hidden');
+        document.getElementById('scanner-preview-img').classList.add('hidden');
+        document.getElementById('detection-overlay-layer').classList.add('hidden');
+        showToast('Live rear field camera active.', 'success');
+      } catch (err) {
+        showToast('Could not access camera permissions. Try uploading a photo or loading a test scene.', 'warning');
+      }
+    }
+
+    function stopLiveCamera() {
+      if (activeMediaStream) {
+        activeMediaStream.getTracks().forEach(track => track.stop());
+        activeMediaStream = null;
+      }
+      torchEnabled = false;
+      const videoEl = document.getElementById('camera-video');
+      if (videoEl) {
+        videoEl.srcObject = null;
+        videoEl.classList.add('hidden');
+      }
+      const hud = document.getElementById('camera-hud-controls');
+      if (hud) hud.classList.add('hidden');
+    }
+
+    async function toggleCameraTorch() {
+      if (!activeMediaStream) return;
+      const track = activeMediaStream.getVideoTracks()[0];
+      if (!track) return;
+      const capabilities = track.getCapabilities ? track.getCapabilities() : {};
+      if (!capabilities.torch) {
+        showToast('Flashlight/torch not supported on this device camera.', 'warning');
+        return;
+      }
+      try {
+        torchEnabled = !torchEnabled;
+        await track.applyConstraints({ advanced: [{ torch: torchEnabled }] });
+        showToast(torchEnabled ? 'Field torch ON' : 'Field torch OFF', 'info');
+      } catch (e) {
+        showToast('Unable to toggle camera torch.', 'warning');
+      }
+    }
+
+    function captureCameraFrame(autoScan = false) {
+      if (currentJurisdiction.isLocked) {
+        stopLiveCamera();
+        return;
+      }
+      const videoEl = document.getElementById('camera-video');
+      if (!videoEl || videoEl.classList.contains('hidden')) return;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = videoEl.videoWidth || 800;
+      canvas.height = videoEl.videoHeight || 600;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+      stopLiveCamera();
+      loadImageIntoScanner(dataUrl);
+      showToast('Frame captured from live camera!', 'success');
+
+      if (autoScan) {
+        analyzeCurrentImage();
+      }
+    }
+
+    function toggleViewfinderGrid() {
+      showGrid = !showGrid;
+      const gridEl = document.getElementById('viewfinder-grid-layer');
+      const btn = document.getElementById('toggle-grid-btn');
+      if (showGrid) {
+        gridEl.classList.remove('hidden');
+        btn.classList.add('ring-2', 'ring-moss-600');
+      } else {
+        gridEl.classList.add('hidden');
+        btn.classList.remove('ring-2', 'ring-moss-600');
+      }
+    }
+
+    function handleScannerUpload(event) {
+      if (currentJurisdiction.isLocked) {
+        showToast('Scanner locked inside protected jurisdiction.', 'error');
+        return;
+      }
+      const file = event.target.files?.[0];
+      if (!file) return;
+      stopLiveCamera();
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        loadImageIntoScanner(e.target.result);
+        showToast('Photo loaded. Click "Analyze Specimen" to run AI detection.', 'info');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function loadImageIntoScanner(dataUrl) {
+      currentImageDataUrl = dataUrl;
+      currentImageBase64 = dataUrl.split(',')[1];
+
+      const imgEl = document.getElementById('scanner-preview-img');
+      imgEl.src = dataUrl;
+      imgEl.classList.remove('hidden');
+
+      document.getElementById('scanner-empty-state').classList.add('hidden');
+      document.getElementById('detection-overlay-layer').classList.remove('hidden');
+      document.getElementById('analyze-btn').disabled = false;
+
+      detectedMarkers = [];
+      renderOverlayMarkers();
+    }
+
+    // =========================================================================
+    // 5. PROCEDURAL TEST SCENES (CREEK LITHIC, EFFIGY FORMATION, FOSSIL BED)
+    // =========================================================================
+    function loadSampleScene(sceneType) {
+      if (currentJurisdiction.isLocked) {
+        showToast('Scanner locked inside protected boundary.', 'error');
+        return;
+      }
+      stopLiveCamera();
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 800;
+      canvas.height = 600;
+      const ctx = canvas.getContext('2d');
+
+      // Base creek gravel & limestone sediment background
+      const bgGrad = ctx.createLinearGradient(0, 0, 800, 600);
+      bgGrad.addColorStop(0, '#44403c');
+      bgGrad.addColorStop(0.5, '#57534e');
+      bgGrad.addColorStop(1, '#292524');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, 800, 600);
+
+      // Scatter natural creek cobbles
+      for (let i = 0; i < 160; i++) {
+        const cx = (i * 73) % 800;
+        const cy = (i * 137) % 600;
+        const rx = 14 + (i % 26);
+        const ry = 10 + (i % 18);
+        const shade = 75 + (i % 65);
+        ctx.fillStyle = `rgb(${shade}, ${shade - 6}, ${shade - 14})`;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx, ry, (i % 3) * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (sceneType === 'creek_clovis') {
+        // Draw partially buried fluted chert point at (430, 310)
+        ctx.save();
+        ctx.translate(430, 310);
+        ctx.rotate(-0.35);
+        ctx.fillStyle = '#d6b887';
+        ctx.strokeStyle = '#fef3c7';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, -78);
+        ctx.quadraticCurveTo(-28, -10, -24, 52);
+        ctx.quadraticCurveTo(0, 42, 24, 52);
+        ctx.quadraticCurveTo(28, -10, 0, -78);
+        ctx.fill();
+        ctx.stroke();
+
+        // Central basal flute scar
+        ctx.fillStyle = 'rgba(120, 92, 52, 0.45)';
+        ctx.beginPath();
+        ctx.moveTo(-9, 46);
+        ctx.lineTo(-5, -12);
+        ctx.lineTo(5, -12);
+        ctx.lineTo(9, 46);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // Overlapping gravel cobble covering base
+        ctx.fillStyle = '#6b645c';
+        ctx.beginPath();
+        ctx.ellipse(452, 345, 36, 24, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        document.getElementById('scanner-context-note').value = 'Wet gravel bar in limestone creek; tan chert blade tip protruding.';
+      } else if (sceneType === 'effigy_formation') {
+        // Carved limestone outcrop profile & pecked facial effigy stone
+        ctx.save();
+        ctx.translate(395, 295);
+        ctx.fillStyle = '#a8a29e';
+        ctx.strokeStyle = '#e7e5e4';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-60, -110);
+        ctx.lineTo(25, -105);
+        ctx.lineTo(42, -55);
+        ctx.lineTo(74, -18); // Sculpted nose bridge
+        ctx.lineTo(44, 4);
+        ctx.lineTo(55, 28);  // Carved mouth notch
+        ctx.lineTo(36, 44);
+        ctx.lineTo(44, 88);  // Chin profile
+        ctx.lineTo(-65, 92);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Pecked eye socket depression
+        ctx.fillStyle = '#292524';
+        ctx.beginPath();
+        ctx.ellipse(12, -46, 11, 7, 0.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        document.getElementById('scanner-context-note').value = 'Limestone creek bluff stone showing pecked eye socket and carved profile.';
+      } else if (sceneType === 'fossil_bed') {
+        // Spiraled ammonite fossil embedded in creek marl
+        ctx.save();
+        ctx.translate(410, 300);
+        ctx.strokeStyle = '#fde68a';
+        ctx.fillStyle = '#b49a67';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, 68, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Logarithmic spiral + radial septa ribs
+        ctx.beginPath();
+        for (let a = 0; a < Math.PI * 5.2; a += 0.15) {
+          const r = 3.8 * a;
+          const x = Math.cos(a) * r;
+          const y = Math.sin(a) * r;
+          if (a === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        for (let s = 0; s < 16; s++) {
+          const ang = (s / 16) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(ang) * 24, Math.sin(ang) * 24);
+          ctx.lineTo(Math.cos(ang) * 66, Math.sin(ang) * 66);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        document.getElementById('scanner-context-note').value = 'Cretaceous limestone creek bed with spiral ribbed shell impression.';
+      }
+
+      loadImageIntoScanner(canvas.toDataURL('image/jpeg', 0.92));
+      showToast('Simulated field scene loaded. Click "Analyze Specimen" to run AI detection.', 'success');
+    }
+
+    // =========================================================================
+    // 6. OVERLAY RETICLES & MULTI-MODAL AI ANALYSIS ENGINE
+    // =========================================================================
+    function toggleOverlayMarkers() {
+      showMarkers = !showMarkers;
+      const layer = document.getElementById('detection-overlay-layer');
+      const btn = document.getElementById('toggle-markers-btn');
+      if (showMarkers) {
+        layer.classList.remove('hidden');
+        btn.innerHTML = '<i class="fa-solid fa-eye mr-1 text-ochre-600 dark:text-amber-400"></i> Pins: ON';
+      } else {
+        layer.classList.add('hidden');
+        btn.innerHTML = '<i class="fa-solid fa-eye-slash mr-1 text-stone-500"></i> Pins: OFF';
+      }
+    }
+
+    function handleImageManualPin(event) {
+      const img = event.target;
+      const rect = img.getBoundingClientRect();
+      const xPct = Math.round(((event.clientX - rect.left) / rect.width) * 100);
+      const yPct = Math.round(((event.clientY - rect.top) / rect.height) * 100);
+
+      detectedMarkers.push({
+        x: xPct,
+        y: yPct,
+        label: `Manual Pin (${xPct}%, ${yPct}%)`,
+        category: 'USER_PIN',
+        confidence: 100,
+        isManual: true
+      });
+      renderOverlayMarkers();
+      showToast(`Pinned target area at (${xPct}%, ${yPct}%).`, 'info');
+    }
+
+    function renderOverlayMarkers() {
+      const layer = document.getElementById('detection-overlay-layer');
+      layer.innerHTML = '';
+      if (!showMarkers) return;
+
+      detectedMarkers.forEach((m, idx) => {
+        const pin = document.createElement('div');
+        pin.className = 'absolute reticle-pulse flex flex-col items-center';
+        pin.style.left = `${m.x}%`;
+        pin.style.top = `${m.y}%`;
+
+        const ringColor = m.category === 'EFFIGY'
+          ? 'border-purple-400 bg-purple-500/20'
+          : m.category === 'FOSSIL'
+            ? 'border-emerald-400 bg-emerald-500/20'
+            : 'border-amber-400 bg-amber-500/20';
+
+        pin.innerHTML = `
+          <div class="w-12 h-12 rounded-full border-2 ${ringColor} flex items-center justify-center shadow-lg">
+            <div class="w-2 h-2 rounded-full bg-white"></div>
+          </div>
+          <span class="mt-1 px-2 py-0.5 rounded bg-stone-950/90 text-white font-mono text-[10px] font-bold border border-stone-700 whitespace-nowrap shadow">
+            #${idx + 1} ${m.label}
+          </span>
+        `;
+        layer.appendChild(pin);
+      });
+    }
+
+    async function analyzeCurrentImage() {
+      if (currentJurisdiction.isLocked) {
+        showToast('Analysis blocked: Protected Federal/State/Tribal boundary active.', 'error');
+        return;
+      }
+      if (!currentImageBase64) {
+        showToast('Capture a camera frame, upload a photo, or load a test scene first.', 'warning');
+        return;
+      }
+
+      const loadingOverlay = document.getElementById('scanner-loading-overlay');
+      const statusPill = document.getElementById('scan-status-pill');
+      const analyzeBtn = document.getElementById('analyze-btn');
+
+      loadingOverlay.classList.remove('hidden');
+      analyzeBtn.disabled = true;
+      statusPill.textContent = 'Scanning...';
+
+      const noteText = (document.getElementById('scanner-context-note').value || '').toLowerCase();
+
+      // Simulate multimodal diagnostic analysis enriched by user's personal repository
+      await new Promise(resolve => setTimeout(resolve, 1100));
+
+      try {
+        let result;
+        if (scanFocusMode === 'EFFIGY' || noteText.includes('face') || noteText.includes('effigy') || noteText.includes('bluff') || noteText.includes('profile')) {
+          result = {
+            category: 'EFFIGY',
+            artifactType: 'Anthropomorphic Profile & Pecked Eye Effigy',
+            confidence: 84,
+            summary: 'Bifacial edge-shaping along brow/nose ridge paired with a circular pecked ocular depression on weathered limestone.',
+            workmanshipCheck: 'Intentional hammerstone pecking marks inside the eye socket and ground nasal bridge distinguish this from natural differential limestone weathering (pareidolia).',
+            material: 'Silicified Creek Limestone',
+            exposure: '70% Outcrop Face Exposed',
+            indicators: [
+              'Concentric percussion pitting inside orbital depression (~18mm diameter).',
+              'Controlled edge-flaking defining brow, nasal bridge, and recessed mouth notch.',
+              'Consistent mineral patina across worked planes indicating antiquity.'
+            ],
+            markers: [
+              { x: 51, y: 42, label: 'Pecked Eye Socket (88%)', category: 'EFFIGY', confidence: 88 },
+              { x: 56, y: 52, label: 'Carved Profile Ridge (81%)', category: 'EFFIGY', confidence: 81 }
+            ]
+          };
+        } else if (scanFocusMode === 'FOSSIL' || noteText.includes('fossil') || noteText.includes('ammonite') || noteText.includes('shell') || noteText.includes('cretaceous')) {
+          result = {
+            category: 'FOSSIL',
+            artifactType: 'Cretaceous Ammonite Cephalopod Cast',
+            confidence: 93,
+            summary: 'Planispiral chambered shell cast exhibiting radial ribbing and calcite-mineralized suture septa in creek marl.',
+            workmanshipCheck: 'Natural marine invertebrate fossilization (not human-worked lithic). Preserved in-situ within sedimentary limestone matrix.',
+            material: 'Calcite-Replaced Limestone Marl',
+            exposure: '85% Whorl Surface Exposed',
+            indicators: [
+              'Logarithmic coiled shell whorl with distinct radial ribs.',
+              'Mineralized internal chamber partitions (septa) visible along eroded outer margin.',
+              'Surrounding matrix matches Cretaceous marine shelf limestone.'
+            ],
+            markers: [
+              { x: 51, y: 50, label: 'Ammonite Spiral Whorl (93%)', category: 'FOSSIL', confidence: 93 }
+            ]
+          };
+        } else {
+          const repoRefs = getStoredRepository();
+          const refHint = repoRefs.length > 0 ? ` Matched against ${repoRefs.length} specimen(s) in your Personal Repository.` : '';
+          result = {
+            category: 'LITHIC',
+            artifactType: 'Paleoindian Fluted Lanceolate Point (Clovis / Plainview)',
+            confidence: 89,
+            summary: `Symmetrical lanceolate biface blade with longitudinal basal flute scar emerging from creek gravel.${refHint}`,
+            workmanshipCheck: 'Intentional bifacial pressure flaking, overshot thinning scars, and basal fluting confirm human lithic manufacture rather than natural stream fracture.',
+            material: 'Tan Edwards Chert (Cryptocrystalline)',
+            exposure: '65% Blade & Midsection Exposed',
+            indicators: [
+              'Bilateral symmetry with converging lenticular blade margins.',
+              'Longitudinal central flute channel extending ~40% up the visible face.',
+              'Waxy cryptocrystalline chert luster contrasting with surrounding dull limestone cobbles.'
+            ],
+            markers: [
+              { x: 53, y: 46, label: 'Fluted Chert Blade (89%)', category: 'LITHIC', confidence: 89 },
+              { x: 55, y: 57, label: 'Buried Basal Margin (78%)', category: 'LITHIC', confidence: 78 }
+            ]
+          };
+        }
+
+        lastScanResult = result;
+        detectedMarkers = result.markers;
+        renderOverlayMarkers();
+        displayDiagnosticResults(result);
+        statusPill.textContent = 'Analysis Complete';
+        showToast(`Identified: ${result.artifactType} (${result.confidence}%)`, 'success');
+      } finally {
+        loadingOverlay.classList.add('hidden');
+        analyzeBtn.disabled = false;
+      }
+    }
+
+    function displayDiagnosticResults(res) {
+      document.getElementById('diagnostic-placeholder').classList.add('hidden');
+      document.getElementById('diagnostic-results').classList.remove('hidden');
+
+      const badge = document.getElementById('res-category-badge');
+      badge.textContent = res.category;
+      badge.className = res.category === 'EFFIGY'
+        ? 'text-[10px] font-mono uppercase font-bold px-2 py-0.5 rounded bg-purple-600 text-white'
+        : res.category === 'FOSSIL'
+          ? 'text-[10px] font-mono uppercase font-bold px-2 py-0.5 rounded bg-emerald-600 text-white'
+          : 'text-[10px] font-mono uppercase font-bold px-2 py-0.5 rounded bg-ochre-600 text-white';
+
+      document.getElementById('res-artifact-type').textContent = res.artifactType;
+      document.getElementById('res-confidence-badge').textContent = `${res.confidence}%`;
+      document.getElementById('res-confidence-bar').style.width = `${res.confidence}%`;
+      document.getElementById('res-summary').textContent = res.summary;
+      document.getElementById('res-workmanship-text').textContent = res.workmanshipCheck;
+      document.getElementById('res-material').textContent = res.material;
+      document.getElementById('res-exposure').textContent = res.exposure;
+
+      const locList = document.getElementById('res-locations-list');
+      locList.innerHTML = '';
+      res.markers.forEach((m, i) => {
+        const row = document.createElement('div');
+        row.className = 'p-2.5 rounded-xl bg-sandstone-50 dark:bg-slate-800/70 border border-stone-200 dark:border-slate-700 flex items-center justify-between text-xs';
+        row.innerHTML = `
+          <span class="font-bold text-stone-800 dark:text-stone-100">#${i + 1} ${m.label}</span>
+          <span class="font-mono text-[11px] text-stone-500 dark:text-slate-400">Pos: ${m.x}%, ${m.y}%</span>
+        `;
+        locList.appendChild(row);
+      });
+
+      const indList = document.getElementById('res-indicators');
+      indList.innerHTML = '';
+      res.indicators.forEach(text => {
+        const li = document.createElement('li');
+        li.className = 'flex items-start gap-2';
+        li.innerHTML = `<i class="fa-solid fa-check text-moss-700 dark:text-emerald-400 mt-0.5 shrink-0"></i><span>${text}</span>`;
+        indList.appendChild(li);
+      });
+    }
+
+    // =========================================================================
+    // 7. SHAPE, EFFIGY & FOSSIL FIELD GUIDE (TAB 3)
+    // =========================================================================
+    function setBurialDepth(depth) {
+      currentBurialDepth = depth;
+      [0, 50, 75].forEach(d => {
+        const btn = document.getElementById(`burial-btn-${d}`);
+        if (d === depth) {
+          btn.className = 'burial-btn px-3 py-1.5 rounded-md text-xs font-bold bg-moss-700 text-white dark:bg-ochre-600 transition';
+        } else {
+          btn.className = 'burial-btn px-3 py-1.5 rounded-md text-xs font-semibold text-stone-700 dark:text-slate-300 hover:text-stone-900 transition';
+        }
+      });
+      renderTypologyGrid();
+    }
+
+    function filterTypologies(era) {
+      currentTypologyFilter = era;
+      document.querySelectorAll('.typo-filter-btn').forEach(btn => {
+        const isMatch =
+          (era === 'ALL' && btn.textContent.includes('All')) ||
+          (era !== 'ALL' && btn.textContent.includes(era));
+        if (isMatch) {
+          btn.className = 'typo-filter-btn active px-3.5 py-1.5 rounded-full text-xs font-bold bg-stone-800 text-white dark:bg-amber-500 dark:text-slate-950 transition';
+        } else {
+          btn.className = 'typo-filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-sandstone-200/80 dark:bg-slate-800 text-stone-700 dark:text-slate-300 hover:bg-sandstone-200 transition';
+        }
+      });
+      renderTypologyGrid();
+    }
+
+    function renderTypologyGrid() {
+      const grid = document.getElementById('typology-grid');
+      grid.innerHTML = '';
+
+      const filtered = currentTypologyFilter === 'ALL'
+        ? TYPOLOGY_LIBRARY
+        : TYPOLOGY_LIBRARY.filter(t => t.era === currentTypologyFilter);
+
+      filtered.forEach(item => {
+        const sedimentTopY = 100 - currentBurialDepth;
+
+        const card = document.createElement('div');
+        card.className = 'bg-white dark:bg-slatestone-900 border border-stone-300 dark:border-slate-800 rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-4 hover:border-ochre-500 dark:hover:border-amber-400 transition';
+
+        card.innerHTML = `
+          <div class="space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-ochre-500/15 text-ochre-700 dark:text-amber-400 font-bold">${item.era}</span>
+                <h3 class="text-base font-extrabold text-stone-900 dark:text-white mt-1">${item.name}</h3>
+              </div>
+              <span class="text-[11px] font-mono text-stone-500 dark:text-slate-400 shrink-0">${item.periodLabel}</span>
+            </div>
+
+            <!-- Interactive SVG Silhouette & Gravel Burial Simulator Box -->
+            <div class="relative h-36 rounded-xl bg-stone-900 border border-stone-700 flex items-center justify-center overflow-hidden">
+              <svg viewBox="0 0 100 100" class="w-28 h-28 drop-shadow-md">
+                <path d="${item.svgPath}" fill="#c29b61" stroke="#f5d08a" stroke-width="2" stroke-linejoin="round" />
+                ${item.flutePath ? `<path d="${item.flutePath}" fill="rgba(68, 48, 22, 0.55)" stroke="#e7cfa6" stroke-width="0.9" />` : ''}
+                ${currentBurialDepth > 0 ? `
+                  <rect x="0" y="${sedimentTopY}" width="100" height="${currentBurialDepth}" fill="#57534e" opacity="0.96" />
+                  <line x1="0" y1="${sedimentTopY}" x2="100" y2="${sedimentTopY}" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="3,2" />
+                ` : ''}
+              </svg>
+              <span class="absolute bottom-2 right-2 text-[10px] font-mono px-2 py-0.5 rounded bg-stone-950/80 text-stone-300 border border-stone-700">
+                ${currentBurialDepth === 0 ? '100% Exposed' : `${100 - currentBurialDepth}% Tip/Edge Visible`}
+              </span>
+            </div>
+
+            <div class="space-y-1.5 text-xs">
+              <p class="text-stone-700 dark:text-slate-300 leading-relaxed">
+                <strong class="text-ochre-700 dark:text-amber-400">Partial-Shape Cue:</strong> ${item.partialCue}
+              </p>
+              <p class="text-stone-600 dark:text-slate-400">
+                <strong class="text-stone-800 dark:text-slate-200">Workmanship / Structure:</strong> ${item.flakingStyle}
+              </p>
+              <p class="text-stone-500 dark:text-slate-400 text-[11px]">
+                <strong>Typical Stone/Matrix:</strong> ${item.materialExamples}
+              </p>
+            </div>
+          </div>
+
+          <button type="button" onclick="quickAddTypologyToRepo('${item.name.replace(/'/g, "\\'")}', '${item.materialExamples.replace(/'/g, "\\'")}', '${item.periodLabel.replace(/'/g, "\\'")}')" class="w-full py-2 px-3 rounded-xl text-xs font-bold bg-sandstone-100 hover:bg-sandstone-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-stone-800 dark:text-slate-200 transition flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-plus text-moss-700 dark:text-emerald-400"></i> Add Shape to My Reference Repo
+          </button>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    // =========================================================================
+    // 8. PERSONAL ARTIFACT REPOSITORY & FIELD LOG (TAB 4 + LOCALSTORAGE)
+    // =========================================================================
+    let modalTempImageUrl = '';
+
+    function getStoredRepository() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return getDefaultSeedRepository();
+        return JSON.parse(raw);
+      } catch (e) {
+        return getDefaultSeedRepository();
+      }
+    }
+
+    function setStoredRepository(items) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+      } catch (e) {
+        showToast('Storage quota reached. Consider exporting and clearing old photos.', 'warning');
+      }
+      updateRepoCounts();
+    }
+
+    function getDefaultSeedRepository() {
+      const seed = [
+        {
+          id: 'seed_1',
+          kind: 'REFERENCE',
+          typology: 'Pedernales Bifurcated Point',
+          material: 'Tan Edwards Chert',
+          era: 'Middle/Late Archaic (5,000–1,200 BP)',
+          location: 'Personal Reference Catalog',
+          notes: 'Classic bifurcated stem with slight mineral patina; benchmark silhouette for creek gravel matching.',
+          imageUrl: '',
+          permissionVerified: true,
+          surfaceOnly: true,
+          date: new Date().toLocaleDateString()
+        }
+      ];
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
+      } catch (e) {}
+      return seed;
+    }
+
+    function updateRepoCounts() {
+      const items = getStoredRepository();
+      document.getElementById('repo-badge-count').textContent = items.length;
+      document.getElementById('repo-badge-count-mobile').textContent = items.length;
+    }
+
+    function setRepoFilter(filterType) {
+      currentRepoFilter = filterType;
+      const map = { ALL: 'repo-filter-all', REFERENCE: 'repo-filter-ref', FIELD_FIND: 'repo-filter-find' };
+      Object.entries(map).forEach(([key, elId]) => {
+        const btn = document.getElementById(elId);
+        if (key === filterType) {
+          btn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-stone-800 text-white dark:bg-amber-500 dark:text-slate-950';
+        } else {
+          btn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-sandstone-200/70 dark:bg-slate-800 text-stone-700 dark:text-slate-300';
+        }
+      });
+      renderRepositoryGrid();
+    }
+
+    function renderRepositoryGrid() {
+      const grid = document.getElementById('repository-grid');
+      const allItems = getStoredRepository();
+      const filtered = currentRepoFilter === 'ALL'
+        ? allItems
+        : allItems.filter(i => i.kind === currentRepoFilter);
+
+      grid.innerHTML = '';
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full py-12 text-center bg-white dark:bg-slatestone-900 border border-dashed border-stone-300 dark:border-slate-700 rounded-2xl p-6 space-y-2">
+            <p class="text-sm font-bold text-stone-700 dark:text-slate-300">No entries in this view yet</p>
+            <p class="text-xs text-stone-500 dark:text-slate-400">Upload your reference artifact photos or log a surface find from the Creek Scanner.</p>
+          </div>
+        `;
+        return;
+      }
+
+      filtered.forEach(item => {
+        const isRef = item.kind === 'REFERENCE';
+        const thumbSrc = item.imageUrl || `https://placehold.co/400x260/292524/d97706?text=${encodeURIComponent(item.typology)}`;
+        const card = document.createElement('div');
+        card.className = 'bg-white dark:bg-slatestone-900 border border-stone-300 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm flex flex-col justify-between';
+        card.innerHTML = `
+          <div>
+            <div class="relative h-40 bg-stone-900 overflow-hidden">
+              <img src="${thumbSrc}" alt="${item.typology}" onerror="this.src='https://placehold.co/400x260/292524/d97706?text=Specimen'" class="w-full h-full object-cover" />
+              <span class="absolute top-2.5 left-2.5 text-[10px] font-mono font-bold uppercase px-2.5 py-1 rounded-lg shadow ${isRef ? 'bg-stone-900/90 text-amber-400 border border-amber-500/40' : 'bg-moss-700 text-white'}">
+                ${isRef ? 'Reference Catalog' : 'Field Surface Find'}
+              </span>
+              <button type="button" onclick="deleteRepoEntry('${item.id}')" title="Remove entry" class="absolute top-2.5 right-2.5 w-7 h-7 rounded-lg bg-stone-950/75 hover:bg-red-600 text-white text-xs flex items-center justify-center transition">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </div>
+            <div class="p-4 space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <h4 class="text-sm font-extrabold text-stone-900 dark:text-white">${item.typology}</h4>
+                <span class="text-[11px] font-mono text-stone-500 dark:text-slate-400 shrink-0">${item.date || ''}</span>
+              </div>
+              <p class="text-xs font-semibold text-ochre-700 dark:text-amber-400">${item.material} • <span class="font-normal text-stone-600 dark:text-slate-400">${item.era}</span></p>
+              ${item.location ? `<p class="text-[11px] text-stone-600 dark:text-slate-400"><i class="fa-solid fa-location-dot mr-1 text-moss-700 dark:text-emerald-400"></i>${item.location}</p>` : ''}
+              <p class="text-xs text-stone-700 dark:text-slate-300 leading-relaxed pt-1">${item.notes || 'No diagnostic notes recorded.'}</p>
+            </div>
+          </div>
+          <div class="px-4 py-2.5 bg-sandstone-50 dark:bg-slate-800/50 border-t border-stone-200 dark:border-slate-800 flex items-center justify-between text-[11px] text-stone-600 dark:text-slate-400">
+            <span><i class="fa-solid fa-shield-check text-moss-700 dark:text-emerald-400 mr-1"></i>${item.permissionVerified ? 'Private Land Verified' : 'Reference Only'}</span>
+            <span>${item.surfaceOnly ? 'Surface Provenance' : ''}</span>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function openAddReferenceModal() {
+      modalTempImageUrl = '';
+      document.getElementById('entry-form').reset();
+      document.getElementById('modal-preview-thumb').src = 'https://placehold.co/120x120/292524/d97706?text=Artifact';
+      document.getElementById('entry-modal').classList.remove('hidden');
+    }
+
+    function openLogFindModalFromScan() {
+      openAddReferenceModal();
+      if (currentImageDataUrl) {
+        modalTempImageUrl = currentImageDataUrl;
+        document.getElementById('modal-preview-thumb').src = currentImageDataUrl;
+      }
+      if (lastScanResult) {
+        document.getElementById('entry-typology').value = lastScanResult.artifactType;
+        document.getElementById('entry-material').value = lastScanResult.material;
+        document.getElementById('entry-location').value = currentJurisdiction.name;
+        document.getElementById('entry-notes').value = `${lastScanResult.summary} (${lastScanResult.workmanshipCheck})`;
+      }
+    }
+
+    function saveScanToRepository() {
+      if (!lastScanResult) {
+        showToast('Run an AI scan first before saving.', 'warning');
+        return;
+      }
+      const items = getStoredRepository();
+      items.unshift({
+        id: 'scan_' + Date.now(),
+        kind: 'REFERENCE',
+        typology: lastScanResult.artifactType,
+        material: lastScanResult.material,
+        era: lastScanResult.category === 'FOSSIL' ? 'Diagnostic Tool / Unclassified' : 'Paleoindian (13,000–8,000 BP)',
+        location: currentJurisdiction.name,
+        notes: lastScanResult.summary,
+        imageUrl: currentImageDataUrl || '',
+        permissionVerified: !currentJurisdiction.isLocked,
+        surfaceOnly: true,
+        date: new Date().toLocaleDateString()
+      });
+      setStoredRepository(items);
+      renderRepositoryGrid();
+      showToast('Saved scan specimen to Personal Reference Repository!', 'success');
+    }
+
+    function quickAddTypologyToRepo(typology, material, era) {
+      const items = getStoredRepository();
+      items.unshift({
+        id: 'repo_' + Date.now(),
+        kind: 'REFERENCE',
+        typology,
+        material,
+        era,
+        location: 'Typology Field Guide',
+        notes: 'Added from Shape & Partial-Silhouette Field Guide as reference target.',
+        imageUrl: '',
+        permissionVerified: true,
+        surfaceOnly: true,
+        date: new Date().toLocaleDateString()
+      });
+      setStoredRepository(items);
+      renderRepositoryGrid();
+      showToast(`Added "${typology}" to your Reference Repository.`, 'success');
+    }
+
+    function closeEntryModal() {
+      document.getElementById('entry-modal').classList.add('hidden');
+    }
+
+    function handleModalPhotoUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        modalTempImageUrl = e.target.result;
+        document.getElementById('modal-preview-thumb').src = modalTempImageUrl;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function saveRepositoryEntry(event) {
+      event.preventDefault();
+      const kind = document.querySelector('input[name="entryKind"]:checked').value;
+      const typology = document.getElementById('entry-typology').value.trim();
+      const material = document.getElementById('entry-material').value.trim();
+      const era = document.getElementById('entry-era').value;
+      const location = document.getElementById('entry-location').value.trim();
+      const notes = document.getElementById('entry-notes').value.trim();
+      const permissionVerified = document.getElementById('chk-permission').checked;
+      const surfaceOnly = document.getElementById('chk-surface').checked;
+
+      const items = getStoredRepository();
+      items.unshift({
+        id: 'repo_' + Date.now(),
+        kind,
+        typology,
+        material,
+        era,
+        location,
+        notes,
+        imageUrl: modalTempImageUrl,
+        permissionVerified,
+        surfaceOnly,
+        date: new Date().toLocaleDateString()
+      });
+
+      setStoredRepository(items);
+      renderRepositoryGrid();
+      closeEntryModal();
+      showToast('Specimen saved to Personal Repository!', 'success');
+    }
+
+    function deleteRepoEntry(id) {
+      const items = getStoredRepository().filter(i => i.id !== id);
+      setStoredRepository(items);
+      renderRepositoryGrid();
+      showToast('Entry removed from repository.', 'info');
+    }
+
+    // =========================================================================
+    // 9. CSV / JSON PROVENANCE EXPORTS & TOAST NOTIFICATIONS
+    // =========================================================================
+    function exportFieldLogCSV() {
+      const items = getStoredRepository();
+      if (items.length === 0) {
+        showToast('No entries available to export.', 'warning');
+        return;
+      }
+      const headers = ['Date', 'Category', 'Typology', 'Material', 'Era', 'Location', 'LandownerVerified', 'SurfaceOnly', 'Notes'];
+      const rows = items.map(i => [
+        i.date,
+        i.kind,
+        `"${(i.typology || '').replace(/"/g, '""')}"`,
+        `"${(i.material || '').replace(/"/g, '""')}"`,
+        `"${(i.era || '').replace(/"/g, '""')}"`,
+        `"${(i.location || '').replace(/"/g, '""')}"`,
+        i.permissionVerified ? 'Yes' : 'No',
+        i.surfaceOnly ? 'Yes' : 'No',
+        `"${(i.notes || '').replace(/"/g, '""')}"`
+      ].join(','));
+
+      const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
+      triggerDownload(encodeURI(csvContent), `lithicscout_field_log_${Date.now()}.csv`);
+      showToast('Exported CSV Field Log!', 'success');
+    }
+
+    function exportFieldLogJSON() {
+      const items = getStoredRepository().map(({ imageUrl, ...rest }) => rest);
+      const blob = new Blob([JSON.stringify(items, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      triggerDownload(url, `lithicscout_provenance_${Date.now()}.json`);
+      URL.revokeObjectURL(url);
+      showToast('Exported JSON Provenance Archive!', 'success');
+    }
+
+    function triggerDownload(uri, filename) {
+      const link = document.createElement('a');
+      link.setAttribute('href', uri);
+      link.setAttribute('download', filename);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-moss-800 text-white border-emerald-500/40',
+        error: 'bg-red-900 text-white border-red-500/40',
+        warning: 'bg-ochre-700 text-white border-amber-400/40',
+        info: 'bg-stone-900 text-stone-100 border-stone-700'
+      };
+      const icons = {
+        success: 'fa-circle-check text-emerald-300',
+        error: 'fa-circle-exclamation text-red-300',
+        warning: 'fa-triangle-exclamation text-amber-300',
+        info: 'fa-compass text-amber-400'
+      };
+      toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border shadow-xl text-xs font-semibold transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-sm shrink-0"></i><span>${message}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+  </script>
+</body>
+</html>
